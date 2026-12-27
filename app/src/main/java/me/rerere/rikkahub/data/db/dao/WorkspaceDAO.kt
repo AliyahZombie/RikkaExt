@@ -27,6 +27,12 @@ interface WorkspaceDAO {
     @Query("UPDATE workspaces SET shell_compatibility_mode = :enabled, updated_at = :updatedAt WHERE id = :id")
     suspend fun setShellCompatibilityMode(id: String, enabled: Boolean, updatedAt: Long): Int
 
+    @Query("UPDATE workspaces SET mount_sdcard = :enabled, updated_at = :updatedAt WHERE id = :id AND type = 'LOCAL'")
+    suspend fun setMountSdcard(id: String, enabled: Boolean, updatedAt: Long): Int
+
+    @Query("UPDATE workspaces SET android_bridge = :enabled, updated_at = :updatedAt WHERE id = :id AND type = 'LOCAL'")
+    suspend fun setAndroidBridge(id: String, enabled: Boolean, updatedAt: Long): Int
+
     @Query("DELETE FROM workspaces WHERE id = :id")
     suspend fun deleteById(id: String): Int
 }

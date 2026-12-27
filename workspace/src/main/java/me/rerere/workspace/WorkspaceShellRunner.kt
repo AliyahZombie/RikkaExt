@@ -22,6 +22,7 @@ data class WorkspaceTerminalContext(
     val tempDir: File,
     val bindMounts: List<WorkspaceBindMount> = emptyList(),
     val shellCompatibilityMode: Boolean = false,
+    val androidBridge: Boolean = false,
 )
 
 /** 交给终端模拟器拉起的本地进程 */
@@ -44,6 +45,7 @@ data class WorkspaceShellContext(
     val stdin: ByteArray? = null,
     val bindMounts: List<WorkspaceBindMount> = emptyList(),
     val shellCompatibilityMode: Boolean = false,
+    val androidBridge: Boolean = false,
 )
 
 class HostShellRunner : WorkspaceShellRunner {

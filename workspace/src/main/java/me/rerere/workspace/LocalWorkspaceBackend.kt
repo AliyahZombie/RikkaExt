@@ -11,6 +11,7 @@ class LocalWorkspaceBackend(
     private val shellCompatibilityMode: Boolean = false,
     /** 该工作区自己的挂载, 叠加在 [WorkspaceManager] 的全局挂载表之后 */
     private val extraMounts: List<WorkspaceBindMount> = emptyList(),
+    private val androidBridge: Boolean = false,
 ) : WorkspaceBackend {
     override val layout: WorkspaceLayout = manager.layout(extraMounts)
 
@@ -114,12 +115,13 @@ class LocalWorkspaceBackend(
             stdin = stdin,
             shellCompatibilityMode = shellCompatibilityMode,
             extraMounts = extraMounts,
+            androidBridge = androidBridge,
         )
     }
 
     override fun startBackgroundCommand(command: String, cwd: String, id: String): WorkspaceBackgroundCommand {
         manager.ensureWorkspace(root)
-        return manager.startBackgroundCommand(root, command, cwd, id, shellCompatibilityMode, extraMounts)
+        return manager.startBackgroundCommand(root, command, cwd, id, shellCompatibilityMode, extraMounts, androidBridge)
     }
 
     private fun runCommand(action: String, command: String, stdin: ByteArray?): WorkspaceCommandResult {

@@ -347,24 +347,26 @@ class WorkspaceDetailVM(
         }
     }
 
-    fun setShellCompatibilityMode(enabled: Boolean) {
-        viewModelScope.launch {
-            try {
-                repository.setShellCompatibilityMode(id, enabled)
-                val workspace = repository.getById(id)
-                _state.update { it.copy(workspace = workspace) }
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                _settingsError.value = error.message.orEmpty()
-            }
-        }
+    fun setShellCompatibilityMode(enabled: Boolean) = updateLocalSettings {
+        repository.setShellCompatibilityMode(id, enabled)
     }
 
-    fun setStorageMounts(mounts: List<WorkspaceStorageMount>) {
+    fun setMountSdcard(enabled: Boolean) = updateLocalSettings {
+        repository.setMountSdcard(id, enabled)
+    }
+
+    fun setAndroidBridge(enabled: Boolean) = updateLocalSettings {
+        repository.setAndroidBridge(id, enabled)
+    }
+
+    fun setStorageMounts(mounts: List<WorkspaceStorageMount>) = updateLocalSettings {
+        repository.setStorageMounts(id, mounts)
+    }
+
+    private fun updateLocalSettings(save: suspend () -> Unit) {
         viewModelScope.launch {
             try {
-                repository.setStorageMounts(id, mounts)
+                save()
                 val workspace = repository.getById(id)
                 _state.update { it.copy(workspace = workspace) }
             } catch (error: CancellationException) {

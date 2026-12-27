@@ -162,6 +162,14 @@ class WorkspaceRepository(
         return dao.getAll().any { it.id != excludeId && it.name.trim() == target }
     }
 
+    suspend fun setMountSdcard(id: String, enabled: Boolean) {
+        dao.setMountSdcard(id, enabled, System.currentTimeMillis())
+    }
+
+    suspend fun setAndroidBridge(id: String, enabled: Boolean) {
+        dao.setAndroidBridge(id, enabled, System.currentTimeMillis())
+    }
+
     suspend fun setShellCompatibilityMode(id: String, enabled: Boolean) {
         dao.setShellCompatibilityMode(id, enabled, System.currentTimeMillis())
     }
@@ -429,7 +437,12 @@ class WorkspaceRepository(
             val settings = workspace.sshSettings() ?: error("SSH workspace config is missing: ${workspace.id}")
             SshWorkspaceBackend(sshPool, workspace.id, settings.toConnectionConfig())
         } else {
-            manager.backend(workspace.root, workspace.shellCompatibilityMode, workspace.extraBindMounts())
+            manager.backend(
+                workspace.root,
+                workspace.shellCompatibilityMode,
+                workspace.extraBindMounts(),
+                androidBridge = workspace.androidBridge,
+            )
         }
 
     private fun SshWorkspaceSettings.toConnectionConfig() = SshConnectionConfig(

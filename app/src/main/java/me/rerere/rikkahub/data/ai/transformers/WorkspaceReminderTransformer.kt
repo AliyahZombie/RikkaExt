@@ -238,10 +238,16 @@ private fun buildWorkspacePrompt(
         "- Files the user uploaded are mounted at `/upload`. Treat `/upload` as READ-ONLY: read uploaded files from `/upload/<file-name>`, but never modify, overwrite, or delete anything there. If you need to change an uploaded file, copy it into `/workspace` first and edit the copy."
     )
     val storageMounts = workspace.storageMountList()
-    if (storageMounts.isNotEmpty()) {
+    if (workspace.androidBridge) {
         appendLine(
-            "- The user mounted these directories from the phone's shared storage at the same paths, so files there are the user's real files (also visible to other apps). Be careful when modifying or deleting anything there:"
+            "- `android <command> [args...]` runs on the real Android device with the app's permissions, e.g. `android getprop ro.product.model` or `android sh -c 'id; pwd'`. Host paths differ from Rootfs paths. Use Linux commands directly for package management. Never request root or modify device settings without explicit permission."
         )
+    }
+    if (workspace.mountSdcard || storageMounts.isNotEmpty()) {
+        appendLine(
+            "- The user mounted these directories from the phone's shared storage, so files there are the user's real files (also visible to other apps). Be careful when modifying or deleting anything there:"
+        )
+        if (workspace.mountSdcard) appendLine("  - `/sdcard` (primary shared storage)")
         storageMounts.forEach { mount ->
             appendLine("  - `${mount.path}`")
         }
@@ -249,6 +255,11 @@ private fun buildWorkspacePrompt(
         // git 建硬链接失败后会改用重命名, 可以正常提交
         appendLine(
             "  These directories are on Android shared storage, which supports neither symbolic nor hard links. `ln` fails there with a permission error. Tools that rely on links (such as package managers that create symlinks) can break there, so run them in `/workspace` and copy the results back."
+        )
+    }
+    if (workspace.mountSdcard || storageMounts.isNotEmpty() || workspace.androidBridge) {
+        appendLine(
+            "- Android shared storage (including `/sdcard` and `/storage/emulated/...`) is mounted noexec. Executables cannot run directly there, even after chmod +x. Copy Linux binaries into the Rootfs (e.g. `/root`) before running them, or pass scripts to an interpreter."
         )
     }
     if (!cwd.isNullOrBlank()) {

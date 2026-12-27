@@ -252,6 +252,8 @@ fun WorkspaceDetailPage(id: String) {
                         installProgress = installProgress,
                         onInstallRootfs = { showInstallDialog = true },
                         onToolApprovalChange = vm::setToolApproval,
+                        onMountSdcardChange = vm::setMountSdcard,
+                        onAndroidBridgeChange = vm::setAndroidBridge,
                         onShellCompatibilityModeChange = vm::setShellCompatibilityMode,
                         onStorageMountsChange = vm::setStorageMounts,
                         onEditSsh = { navController.navigate(Screen.WorkspaceSshEditor(id)) },
@@ -430,6 +432,8 @@ private fun WorkspaceBasicPage(
     installProgress: RootfsInstallProgress?,
     onInstallRootfs: () -> Unit,
     onToolApprovalChange: (String, Boolean) -> Unit,
+    onMountSdcardChange: (Boolean) -> Unit,
+    onAndroidBridgeChange: (Boolean) -> Unit,
     onShellCompatibilityModeChange: (Boolean) -> Unit,
     onStorageMountsChange: (List<WorkspaceStorageMount>) -> Unit,
     onEditSsh: () -> Unit,
@@ -502,6 +506,16 @@ private fun WorkspaceBasicPage(
                         installProgress?.let { RootfsProgress(it) }
                     }
                     switchItem(
+                        checked = workspace?.androidBridge == true,
+                        onCheckedChange = onAndroidBridgeChange,
+                        enabled = workspace != null,
+                        leadingContent = { CardGroupIcon(HugeIcons.Bash) },
+                        headlineContent = { Text("挂载 Android 命令行桥") },
+                        supportingContent = {
+                            Text("允许 AI 和脚本通过 android 命令以应用权限操作真机，可调用 su 请求 Root。下次执行命令或新建终端时生效。")
+                        },
+                    )
+                    switchItem(
                         checked = workspace?.shellCompatibilityMode ?: false,
                         onCheckedChange = onShellCompatibilityModeChange,
                         enabled = workspace != null,
@@ -516,6 +530,7 @@ private fun WorkspaceBasicPage(
             item {
                 WorkspaceStorageMountCard(
                     workspace = workspace,
+                    onMountSdcardChange = onMountSdcardChange,
                     onMountsChange = onStorageMountsChange,
                 )
             }

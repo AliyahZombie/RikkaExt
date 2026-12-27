@@ -46,7 +46,6 @@ import me.rerere.hugeicons.stroke.FolderAdd
 import me.rerere.hugeicons.stroke.FolderLinks
 import me.rerere.hugeicons.stroke.FolderOpen
 import androidx.compose.ui.res.stringResource
-import me.rerere.rikkahub.BuildConfig
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.db.entity.WorkspaceEntity
 import me.rerere.rikkahub.data.model.InvalidStorageMountPathException
@@ -60,10 +59,10 @@ import java.io.File
 @Composable
 internal fun WorkspaceStorageMountCard(
     workspace: WorkspaceEntity?,
+    onMountSdcardChange: (Boolean) -> Unit,
     onMountsChange: (List<WorkspaceStorageMount>) -> Unit,
 ) {
-    // 依赖只在 github 渠道声明的 MANAGE_EXTERNAL_STORAGE, Android 11 以下没有这个权限
-    if (BuildConfig.IS_PLAY_STORE || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
     val context = LocalContext.current
     val mounts = workspace?.storageMountList().orEmpty()
     // 从系统设置授权回来时刷新
@@ -87,6 +86,31 @@ internal fun WorkspaceStorageMountCard(
             }
         },
     ) {
+        item(
+            onClick = if (workspace != null) {
+                {
+                    val enabled = workspace.mountSdcard.not()
+                    onMountSdcardChange(enabled)
+                    if (enabled && !hasPermission) context.openAllFilesAccessSettings()
+                }
+            } else {
+                null
+            },
+            leadingContent = { CardGroupIcon(HugeIcons.FolderLinks) },
+            headlineContent = { Text("挂载真机 /sdcard") },
+            supportingContent = {
+                Text(
+                    if (workspace?.mountSdcard == true) {
+                        "已挂载。点击关闭。下次执行命令或新建终端时生效。"
+                    } else {
+                        "将手机共享存储映射到 /sdcard，AI 和脚本可读写真实文件。"
+                    }
+                )
+            },
+            trailingContent = {
+                Switch(checked = workspace?.mountSdcard == true, onCheckedChange = null)
+            },
+        )
         if (!hasPermission) {
             item(
                 onClick = { context.openAllFilesAccessSettings() },

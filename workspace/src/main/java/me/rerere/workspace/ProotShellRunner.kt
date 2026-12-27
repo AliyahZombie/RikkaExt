@@ -65,6 +65,7 @@ class ProotShellRunner(
     private fun processBuilder(context: WorkspaceShellContext, command: List<String>): ProcessBuilder {
         context.tempDir.mkdirs()
         patcher.patch(context.linuxDir)
+        patchAndroidBridge(context.linuxDir, context.androidBridge)
         return ProcessBuilder(command)
             .directory(context.filesDir)
             .apply {
@@ -81,7 +82,9 @@ class ProotShellRunner(
 
     override fun terminalLaunch(context: WorkspaceTerminalContext): WorkspaceTerminalLaunch {
         val shell = WorkspaceManager.rootfsShell(context.linuxDir)
-        val args = prootArgs(context.linuxDir, context.filesDir, WORKSPACE_DIR, context.bindMounts)
+        patcher.patch(context.linuxDir)
+        patchAndroidBridge(context.linuxDir, context.androidBridge)
+        val args = prootArgs(context.linuxDir, context.filesDir, WORKSPACE_DIR, context.bindMounts, context.androidBridge)
         args += ROOTFS_ENV
         args += listOf(
             "USER=root",
@@ -112,7 +115,7 @@ class ProotShellRunner(
         vararg extraArgs: String,
     ): List<String> {
         val command = mutableListOf(File(nativeLibraryDir, PROOT_EXEC).absolutePath)
-        command += prootArgs(context.linuxDir, context.filesDir, context.prootCwd(), context.bindMounts)
+        command += prootArgs(context.linuxDir, context.filesDir, context.prootCwd(), context.bindMounts, context.androidBridge)
         command += ROOTFS_ENV
         command += listOf(
             // 非交互执行约定, 抑制各类 CLI 的交互行为 (确认提示/分页器/颜色转义)
@@ -137,6 +140,7 @@ class ProotShellRunner(
         filesDir: File,
         cwd: String,
         bindMounts: List<WorkspaceBindMount>,
+        androidBridge: Boolean,
     ): MutableList<String> {
         val args = mutableListOf(
             "--root-id",
@@ -149,6 +153,15 @@ class ProotShellRunner(
             "-b",
             "${filesDir.absolutePath}:$WORKSPACE_DIR",
         )
+
+        if (androidBridge) {
+            ANDROID_SYSTEM_PATHS.forEach { path ->
+                if (File(path).isDirectory) {
+                    args += "-b"
+                    args += path
+                }
+            }
+        }
 
         bindMounts.forEach { mount ->
             if (mount.source.exists()) {
@@ -175,7 +188,26 @@ class ProotShellRunner(
         }
     }
 
+    private fun patchAndroidBridge(linuxDir: File, enabled: Boolean) {
+        val androidCommand = File(linuxDir, "usr/local/bin/android")
+        if (!enabled) {
+            androidCommand.delete()
+            return
+        }
+        androidCommand.parentFile?.mkdirs()
+        androidCommand.writeText(ANDROID_COMMAND)
+        androidCommand.setExecutable(true, false)
+    }
+
     private companion object {
+        private val ANDROID_SYSTEM_PATHS = listOf("/system", "/system_ext", "/product", "/vendor", "/odm", "/apex")
+        private const val ANDROID_COMMAND = """#!/system/bin/sh
+export PATH=/system/bin:/system/xbin:/system_ext/bin:/product/bin:/vendor/bin:/odm/bin:/apex/com.android.runtime/bin
+if [ "$#" -eq 0 ]; then
+    exec /system/bin/sh
+fi
+exec /system/bin/sh -c 'exec "$@"' android "$@"
+"""
         private const val PROOT_EXEC = "libproot_exec.so"
         private const val PROOT_LOADER = "libproot_loader.so"
         private val WORKSPACE_DIR = WorkspaceManager.ROOTFS_WORKSPACE_DIR

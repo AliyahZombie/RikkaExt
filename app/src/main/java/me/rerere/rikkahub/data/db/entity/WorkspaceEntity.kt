@@ -6,6 +6,7 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import me.rerere.rikkahub.data.model.SshWorkspaceSettings
 import me.rerere.rikkahub.data.model.WorkspaceStorageMount
+import me.rerere.rikkahub.data.model.sharedStorageRoot
 import me.rerere.rikkahub.utils.JsonInstant
 import me.rerere.workspace.Workspace
 import me.rerere.workspace.WorkspaceBindMount
@@ -51,6 +52,10 @@ data class WorkspaceEntity(
     // 挂载进 Rootfs 的共享存储目录 (WorkspaceStorageMount 列表的 JSON), 只对本地工作区生效
     @ColumnInfo("storage_mounts", defaultValue = "[]")
     val storageMounts: String = "[]",
+    @ColumnInfo("mount_sdcard", defaultValue = "0")
+    val mountSdcard: Boolean = false,
+    @ColumnInfo("android_bridge", defaultValue = "0")
+    val androidBridge: Boolean = false,
 ) {
     fun isSsh(): Boolean = type == WorkspaceType.SSH.name
 
@@ -78,7 +83,12 @@ data class WorkspaceEntity(
         if (!capabilities().rootfs) {
             emptyList()
         } else {
-            storageMountList().map { mount ->
+            val sdcard = if (mountSdcard) {
+                listOf(WorkspaceBindMount(File(sharedStorageRoot()), "/sdcard"))
+            } else {
+                emptyList()
+            }
+            sdcard + storageMountList().map { mount ->
                 WorkspaceBindMount(source = File(mount.path), target = mount.path, writable = mount.writable)
             }
         }

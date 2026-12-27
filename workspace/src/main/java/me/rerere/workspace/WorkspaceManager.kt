@@ -38,7 +38,8 @@ class WorkspaceManager(
         root: String,
         shellCompatibilityMode: Boolean = false,
         extraMounts: List<WorkspaceBindMount> = emptyList(),
-    ): WorkspaceBackend = LocalWorkspaceBackend(this, root, shellCompatibilityMode, extraMounts)
+        androidBridge: Boolean = false,
+    ): WorkspaceBackend = LocalWorkspaceBackend(this, root, shellCompatibilityMode, extraMounts, androidBridge)
 
     private fun mountsOf(extraMounts: List<WorkspaceBindMount>): List<WorkspaceBindMount> =
         if (extraMounts.isEmpty()) bindMounts else bindMounts + extraMounts
@@ -248,8 +249,9 @@ class WorkspaceManager(
         stdin: ByteArray? = null,
         shellCompatibilityMode: Boolean = false,
         extraMounts: List<WorkspaceBindMount> = emptyList(),
+        androidBridge: Boolean = false,
     ): WorkspaceCommandResult = shellRunner.execute(
-        shellContext(root, command, cwd, timeoutMillis, stdin, shellCompatibilityMode, extraMounts)
+        shellContext(root, command, cwd, timeoutMillis, stdin, shellCompatibilityMode, extraMounts, androidBridge)
     )
 
     fun startBackgroundCommand(
@@ -259,8 +261,9 @@ class WorkspaceManager(
         id: String,
         shellCompatibilityMode: Boolean = false,
         extraMounts: List<WorkspaceBindMount> = emptyList(),
+        androidBridge: Boolean = false,
     ): WorkspaceBackgroundCommand = shellRunner.startBackground(
-        shellContext(root, command, cwd, 0, null, shellCompatibilityMode, extraMounts),
+        shellContext(root, command, cwd, 0, null, shellCompatibilityMode, extraMounts, androidBridge),
         id,
     )
 
@@ -272,6 +275,7 @@ class WorkspaceManager(
         stdin: ByteArray?,
         shellCompatibilityMode: Boolean,
         extraMounts: List<WorkspaceBindMount>,
+        androidBridge: Boolean,
     ): WorkspaceShellContext {
         require(command.isNotBlank()) { "Command is required" }
         requireMountsAvailable(extraMounts)
@@ -291,6 +295,7 @@ class WorkspaceManager(
             stdin = stdin,
             bindMounts = mountsOf(extraMounts),
             shellCompatibilityMode = shellCompatibilityMode,
+            androidBridge = androidBridge,
         )
     }
 
@@ -305,6 +310,7 @@ class WorkspaceManager(
         root: String,
         shellCompatibilityMode: Boolean,
         extraMounts: List<WorkspaceBindMount> = emptyList(),
+        androidBridge: Boolean = false,
     ): WorkspaceTerminalLaunch? {
         requireMountsAvailable(extraMounts)
         return shellRunner.terminalLaunch(
@@ -314,6 +320,7 @@ class WorkspaceManager(
                 tempDir = tempDir(root),
                 bindMounts = mountsOf(extraMounts),
                 shellCompatibilityMode = shellCompatibilityMode,
+                androidBridge = androidBridge,
             )
         )
     }
