@@ -6,6 +6,7 @@ import kotlinx.serialization.json.put
 import me.rerere.ai.core.InputSchema
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.datastore.Settings
+import me.rerere.rikkahub.data.db.entity.WorkspaceEntity
 import me.rerere.search.SearchCommonOptions
 import me.rerere.search.SearchServiceOptions
 import me.rerere.workspace.WorkspaceLayout
@@ -74,11 +75,25 @@ class ImageToolsTest {
     }
 
     private fun workspaceTools(vision: Boolean) = createWorkspaceReadTools(
-        layout = WorkspaceLayout("/workspace", listOf("/workspace")),
-        needsApproval = true,
+        targets = WorkspaceTargets(
+            workspaces = listOf(
+                BoundWorkspace(
+                    entity = WorkspaceEntity(
+                        id = "local",
+                        name = "local",
+                        root = "local",
+                        createdAt = 0,
+                        updatedAt = 0,
+                        toolApprovals = """{"workspace_read_file":true}""",
+                    ),
+                    layout = WorkspaceLayout("/workspace", listOf("/workspace")),
+                )
+            ),
+            selectable = false,
+        ),
         supportsImageInput = vision,
-        readText = { "text" },
-        readImage = { image },
+        readText = { _, _ -> "text" },
+        readImage = { _, _ -> image },
     ).associateBy { it.name }
 
     @Test
