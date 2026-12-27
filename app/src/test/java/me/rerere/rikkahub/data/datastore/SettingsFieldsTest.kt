@@ -58,6 +58,7 @@ class SettingsFieldsTest {
         assertEquals(1.5f, stored["default_tts_playback_speed"])
         assertEquals(0.9f, stored["auto_compress_threshold"])
         assertEquals("title", stored["title_prompt"])
+        assertEquals("distill", stored["search_distillation_prompt"])
         assertEquals("00000000-0000-0000-0000-000000000001", stored["chat_model"])
         assertEquals("LOW", stored["fast_model_reasoning_level"])
         assertEquals("""[{"id":"00000000-0000-0000-0000-000000000007","name":"tag"}]""", stored["assistant_tags"])
@@ -143,6 +144,7 @@ private val SAMPLE = Settings(
     imageGenerationModelId = id(3),
     enableAutoTitle = false,
     titlePrompt = "title",
+    searchDistillationPrompt = "distill",
     translateModeId = id(4),
     translatePrompt = "translate",
     translateThinkingBudget = 1024,
@@ -203,6 +205,7 @@ private val STORED_KEYS = setOf(
     "enable_auto_title",
     "image_generation_model",
     "title_prompt",
+    "search_distillation_prompt",
     "translation_prompt",
     "translate_thinking_budget",
     "translate_target_language",

@@ -3,6 +3,7 @@ package me.rerere.rikkahub.data.ai.transformers
 import android.util.Log
 import kotlinx.coroutines.CancellationException
 import me.rerere.ai.core.MessageRole
+import me.rerere.ai.provider.Modality
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.db.entity.WorkspaceEntity
@@ -39,6 +40,7 @@ class WorkspaceReminderTransformer(
         if (workspace.shellStatus != WorkspaceShellStatus.READY.name) return messages
         val layout = workspaceRepository.layout(workspaceId) ?: return messages
 
+        val supportsImages = Modality.IMAGE in ctx.model.inputModalities
         val prompt = if (workspace.isSsh()) {
             val environment = remoteEnvironments.get(workspaceId, workspace.sshConfig) {
                 // shell 探测需要连接, 失败时不再读发行版, 以免再等一次超时
@@ -47,13 +49,14 @@ class WorkspaceReminderTransformer(
                 Log.w("WorkspaceReminder", "Workspace unreachable: $workspaceId", e)
                 return messages.withPrompt(buildUnreachablePrompt(workspace, layout, e))
             }
-            buildSshWorkspacePrompt(workspace, layout, environment.shell, environment.distro, ctx.workspaceCwd)
+            buildSshWorkspacePrompt(workspace, layout, environment.shell, environment.distro, ctx.workspaceCwd, supportsImages)
         } else {
             buildWorkspacePrompt(
                 workspace = workspace,
                 shell = workspaceRepository.shell(workspaceId),
                 distro = readDistroName(workspaceId),
                 cwd = ctx.workspaceCwd,
+                supportsImages = supportsImages,
             ) + buildAgentsPrompt(workspaceId, ctx.workspaceCwd)
         }
         return messages.withPrompt(prompt)
@@ -191,7 +194,8 @@ private fun buildWorkspacePrompt(
     workspace: WorkspaceEntity,
     shell: String,
     distro: String?,
-    cwd: String? = null,
+    cwd: String?,
+    supportsImages: Boolean,
 ): String = buildString {
     appendLine("<workspace>")
     appendLine(
@@ -210,7 +214,7 @@ private fun buildWorkspacePrompt(
     }
     appendShellLine(shell)
     appendLine("- Available tools:")
-    appendLine("  - `workspace_read_file`: read file contents.")
+    appendReadTools(supportsImages)
     appendLine(
         "  - `workspace_write_file` / `workspace_edit_file`: create files, or make precise edits to existing files."
     )
@@ -261,6 +265,7 @@ private fun buildSshWorkspacePrompt(
     shell: String,
     distro: String?,
     cwd: String?,
+    supportsImages: Boolean,
 ): String = buildString {
     val address = workspace.sshSettings()?.let { "${it.username}@${it.host}" } ?: "the remote host"
     appendLine("<workspace>")
@@ -281,7 +286,7 @@ private fun buildSshWorkspacePrompt(
     }
     appendShellLine(shell)
     appendLine("- Available tools:")
-    appendLine("  - `workspace_read_file`: read file contents.")
+    appendReadTools(supportsImages)
     appendLine("  - `workspace_shell`: run shell commands on the remote machine (defaults to the workspace directory).")
     appendLine(
         "- There are no file write or edit tools in this workspace. Create and modify files with `workspace_shell`, for example a quoted heredoc (`cat > file <<'EOF'`) for new content, or `sed`, `patch` or a short script for targeted edits. Prefer targeted edits over rewriting whole files."
@@ -308,6 +313,13 @@ private fun buildUnreachablePrompt(workspace: WorkspaceEntity, layout: Workspace
         )
         append("</workspace>")
     }
+
+private fun StringBuilder.appendReadTools(supportsImages: Boolean) {
+    appendLine("  - `workspace_read_file`: read file contents.")
+    if (supportsImages) {
+        appendLine("  - `workspace_read_image`: inspect an image directly in your visual context.")
+    }
+}
 
 private fun StringBuilder.appendShellLine(shell: String) {
     if (shell.substringAfterLast('/') == "bash") {

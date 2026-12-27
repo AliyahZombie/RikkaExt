@@ -72,7 +72,7 @@ fun UIMessagePart.Image.encodeBase64(withPrefix: Boolean = true): Result<Encoded
         this.url.startsWith("data:") -> {
             // 从 data URL 提取 mime type
             val mimeType = url.substringAfter("data:").substringBefore(";")
-            EncodedImage(base64 = url, mimeType = mimeType)
+            EncodedImage(base64 = if (withPrefix) url else url.substringAfter(";base64,"), mimeType = mimeType)
         }
         this.url.startsWith("http") -> {
             // HTTP URL 无法确定 mime type，默认使用 image/png
@@ -296,6 +296,14 @@ private fun File.guessMimeType(): Result<String> = runCatching {
 
                 "avif", "avis" -> return@runCatching "image/avif"
             }
+        }
+
+        // 工作区也支持 Android 可解码的 BMP 和 ICO，上传前统一转为 JPEG。
+        if (bytes[0] == 'B'.code.toByte() && bytes[1] == 'M'.code.toByte()) {
+            return@runCatching "image/bmp"
+        }
+        if (bytes.copyOfRange(0, 4).contentEquals(byteArrayOf(0, 0, 1, 0))) {
+            return@runCatching "image/x-icon"
         }
 
         // 判断 JPEG 格式：开头为 0xFF 0xD8

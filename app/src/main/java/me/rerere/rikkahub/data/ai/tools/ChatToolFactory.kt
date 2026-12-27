@@ -5,6 +5,7 @@ import android.util.Log
 import kotlinx.serialization.json.jsonObject
 import me.rerere.ai.core.Tool
 import me.rerere.ai.provider.BuiltInTools
+import me.rerere.ai.provider.Modality
 import me.rerere.ai.provider.Model
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.ai.mcp.McpManager
@@ -55,14 +56,16 @@ class ChatToolFactory(
         workspaceCwd: String? = null,
         searchResultDistiller: SearchResultDistiller? = null,
     ): List<Tool> {
-        val workspaceTools =
-            createWorkspaceToolsIfReady(assistant.workspaceId?.toString(), workspaceCwd, conversationId)
+        val supportsImageInput = Modality.IMAGE in model.inputModalities
+        val workspaceTools = createWorkspaceToolsIfReady(
+            assistant.workspaceId?.toString(), workspaceCwd, conversationId, supportsImageInput,
+        )
         val tools = buildList {
             if (assistant.enableMemory) {
                 addAll(buildMemoryTools(memoryRepository, assistant.memoryId))
             }
             if (shouldUseExternalWebSearch(assistant, model)) {
-                addAll(createSearchTools(settings, searchResultDistiller))
+                addAll(createSearchTools(settings, searchResultDistiller, supportsImageInput))
             }
             addAll(localTools.getTools(assistant.localTools))
             if (assistant.enableRecentChatsReference) {
@@ -142,6 +145,7 @@ class ChatToolFactory(
         workspaceId: String?,
         cwd: String?,
         conversationId: Uuid,
+        supportsImageInput: Boolean,
     ): List<Tool> {
         if (workspaceId.isNullOrBlank()) return emptyList()
         val workspace = workspaceRepository.getById(workspaceId) ?: return emptyList()
@@ -152,6 +156,8 @@ class ChatToolFactory(
             )
             return emptyList()
         }
-        return createWorkspaceTools(workspaceId, workspaceRepository, cwd, conversationId, backgroundShellManager)
+        return createWorkspaceTools(
+            workspaceId, workspaceRepository, cwd, conversationId, backgroundShellManager, supportsImageInput,
+        )
     }
 }

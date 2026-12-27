@@ -43,6 +43,31 @@ class GoogleRequestMessageTest {
     }
 
     @Test
+    fun `images are visible as inline data after all function responses without duplicating bytes`() {
+        val image = UIMessagePart.Image("data:image/jpeg;base64,YQ==")
+        val message = UIMessage(
+            role = MessageRole.ASSISTANT,
+            parts = listOf(
+                UIMessagePart.Tool("tree", "workspace_read_image", "{}", listOf(image, UIMessagePart.Text("path"))),
+                createExecutedTool("search", "search_web", "{}", "result"),
+            ),
+        )
+
+        val result = invokeBuildContents(listOf(message))
+        val parts = result.last().jsonObject["parts"]!!.jsonArray
+        assertEquals("user", result.last().jsonObject["role"]!!.jsonPrimitive.content)
+        assertEquals(4, parts.size)
+        val response = parts[0].jsonObject["functionResponse"]!!.jsonObject
+        assertEquals("path", response["response"]!!.jsonObject["result"]!!.jsonPrimitive.content)
+        assertTrue("parts" !in response)
+        assertTrue("functionResponse" in parts[1].jsonObject)
+        assertTrue(parts[2].jsonObject["text"]!!.jsonPrimitive.content.contains("tree"))
+        val data = parts[3].jsonObject["inlineData"]!!.jsonObject
+        assertEquals("image/jpeg", data["mimeType"]!!.jsonPrimitive.content)
+        assertEquals("YQ==", data["data"]!!.jsonPrimitive.content)
+    }
+
+    @Test
     fun `multi-round tool calls should produce functionCall followed by functionResponse`() {
         // Scenario: Multiple rounds of tool calls
         val assistantMessage = UIMessage(

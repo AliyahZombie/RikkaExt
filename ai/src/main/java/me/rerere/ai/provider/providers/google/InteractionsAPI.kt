@@ -414,8 +414,7 @@ internal class InteractionsAPI(
                     put("uri", encoded.base64)
                 } else {
                     put("mime_type", encoded.mimeType)
-                    // data URL 会原样返回，这里只取 base64 数据部分
-                    put("data", encoded.base64.substringAfter(";base64,"))
+                    put("data", encoded.base64)
                 }
             }
         }

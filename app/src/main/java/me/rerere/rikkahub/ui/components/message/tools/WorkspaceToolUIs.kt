@@ -161,14 +161,13 @@ object EditFileToolUI : ToolUIRenderer {
 /**
  * 工作空间读取文件: 摘要显示内容首部预览, 详情为带语法高亮的完整内容
  */
-object ReadFileToolUI : ToolUIRenderer {
-    override val toolName: String = "workspace_read_file"
+class ReadFileToolUI(override val toolName: String) : ToolUIRenderer {
 
     override fun icon(context: ToolUIContext): ImageVector = HugeIcons.FileView
 
     @Composable
     override fun title(context: ToolUIContext): String {
-        val path = context.arguments.getStringContent("path")
+        val path = context.arguments.getStringContent("path") ?: context.arguments.getStringContent("url")
         return if (path != null) stringResource(R.string.tool_ui_read_file, path) else stringResource(R.string.tool_ui_read_file_default)
     }
 

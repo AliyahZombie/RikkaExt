@@ -43,14 +43,20 @@ private const val SCRAPE_INTENT_DESCRIPTION =
 fun createSearchTools(
     settings: Settings,
     distiller: SearchResultDistiller? = null,
+    supportsImageInput: Boolean = true,
 ): Set<Tool> {
     val commonOptions = settings.searchCommonOptions
     val distillationEnabled = commonOptions.enableResultDistillation
+    val imageHint = if (supportsImageInput) {
+        "\nUse read_image on a direct image URL to inspect its visual content."
+    } else {
+        ""
+    }
     return buildSet {
         add(
             Tool(
                 name = "search_web",
-                description = buildSearchToolDescription(distillationEnabled),
+                description = buildSearchToolDescription(distillationEnabled) + imageHint,
                 parameters = {
                     val options = settings.searchServices.getOrElse(
                         index = settings.searchServiceSelected,
@@ -131,7 +137,7 @@ fun createSearchTools(
             add(
                 Tool(
                     name = "scrape_web",
-                    description = buildScrapeToolDescription(distillationEnabled),
+                    description = buildScrapeToolDescription(distillationEnabled) + imageHint,
                     parameters = {
                         val currentOptions = settings.searchServices.getOrElse(
                             index = settings.searchServiceSelected,
@@ -202,6 +208,7 @@ fun createSearchTools(
                 )
             )
         }
+        if (supportsImageInput) add(createReadImageTool())
     }
 }
 

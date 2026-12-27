@@ -56,3 +56,13 @@ internal fun groupPartsByToolBoundary(parts: List<UIMessagePart>): List<PartGrou
     flushTools()
     return groups
 }
+
+/** 一批并发工具的结果必须全部回传后才能附图，用调用 ID 标明每组图片的来源。 */
+internal fun PartGroup.Tools.imageAttachments(): List<UIMessagePart> = buildList {
+    for (tool in tools) {
+        val images = tool.output.filterIsInstance<UIMessagePart.Image>()
+        if (images.isEmpty()) continue
+        add(UIMessagePart.Text("Image output from ${tool.toolName} (${tool.toolCallId}):"))
+        addAll(images)
+    }
+}

@@ -43,6 +43,7 @@ class ChatCompletionsRequestMessageTest {
         messages: List<UIMessage>,
         includeHistoryReasoning: Boolean = true,
         reasoningReplayFormat: ReasoningReplayFormat = ReasoningReplayFormat.REASONING_CONTENT,
+        modalities: List<Modality> = listOf(Modality.TEXT, Modality.IMAGE),
     ): JsonArray {
         val method = ChatCompletionsAPI::class.java.getDeclaredMethod(
             "buildMessages",
@@ -57,7 +58,7 @@ class ChatCompletionsRequestMessageTest {
             messages,
             includeHistoryReasoning,
             reasoningReplayFormat,
-            listOf(Modality.TEXT, Modality.IMAGE)
+            modalities
         ) as JsonArray
     }
 
@@ -68,6 +69,44 @@ class ChatCompletionsRequestMessageTest {
         )
         method.isAccessible = true
         return method.invoke(api, message) as UIMessage
+    }
+
+    @Test
+    fun `tool images follow all parallel results in a single user message before the next step`() {
+        val first = UIMessagePart.Image("data:image/jpeg;base64,YQ==")
+        val second = UIMessagePart.Image("data:image/png;base64,Yg==")
+        val message = UIMessage(
+            role = MessageRole.ASSISTANT,
+            parts = listOf(
+                UIMessagePart.Tool("web", "read_image", "{}", listOf(UIMessagePart.Text("url"), first)),
+                UIMessagePart.Tool("local", "workspace_read_file", "{}", listOf(second, UIMessagePart.Text("path"))),
+                UIMessagePart.Text("I can compare them."),
+            ),
+        )
+
+        val result = invokeBuildMessages(listOf(message))
+        assertEquals(
+            listOf("assistant", "tool", "tool", "user", "assistant"),
+            result.map { it.jsonObject["role"]!!.jsonPrimitive.content },
+        )
+        assertTrue(result[1].jsonObject["content"]!!.jsonPrimitive.content.contains("url"))
+        assertTrue(result[2].jsonObject["content"]!!.jsonPrimitive.content.contains("path"))
+        val parts = result[3].jsonObject["content"]!!.jsonArray
+        assertEquals(4, parts.size)
+        assertTrue(parts[0].jsonObject["text"]!!.jsonPrimitive.content.contains("web"))
+        assertEquals(first.url, parts[1].jsonObject["image_url"]!!.jsonObject["url"]!!.jsonPrimitive.content)
+        assertTrue(parts[2].jsonObject["text"]!!.jsonPrimitive.content.contains("local"))
+        assertEquals(second.url, parts[3].jsonObject["image_url"]!!.jsonObject["url"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun `replaying an image tool on a text model keeps a text placeholder only`() {
+        val tool = UIMessagePart.Tool("abc", "workspace_read_image", "{}", listOf(UIMessagePart.Image("data:image/png;base64,YQ==")))
+        val message = UIMessage(role = MessageRole.ASSISTANT, parts = listOf(tool))
+        val result = invokeBuildMessages(listOf(message), modalities = listOf(Modality.TEXT))
+        assertEquals(2, result.size)
+        assertTrue(result.last().jsonObject["content"]!!.jsonPrimitive.content.contains("does not support image"))
+        assertFalse(result.toString().contains("base64"))
     }
 
     @Test

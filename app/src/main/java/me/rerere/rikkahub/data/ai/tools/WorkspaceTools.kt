@@ -11,7 +11,6 @@ import me.rerere.ai.core.Tool
 import me.rerere.ai.ui.DiffMetadata
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.ai.ui.toMetadata
-import me.rerere.rikkahub.data.files.FilesManager
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
 import me.rerere.rikkahub.service.BackgroundShellManager
 import me.rerere.rikkahub.service.BackgroundShellTask
@@ -20,12 +19,10 @@ import me.rerere.workspace.WorkspaceCapabilities
 import me.rerere.workspace.WorkspaceFileEntry
 import me.rerere.workspace.WorkspaceLayout
 import me.rerere.workspace.WorkspaceManager
-import org.koin.java.KoinJavaComponent.getKoin
 import java.io.ByteArrayOutputStream
 import kotlin.uuid.Uuid
 
 private const val SHELL_TIMEOUT_MAX_SECONDS = 600L
-private const val MAX_READ_FILE_BYTES = 8L * 1024 * 1024
 
 val WorkspaceToolDefaultApprovals: Map<String, Boolean> = mapOf(
     "workspace_read_file" to false,
@@ -46,6 +43,7 @@ suspend fun createWorkspaceTools(
     cwd: String? = null,
     conversationId: Uuid? = null,
     backgroundShellManager: BackgroundShellManager? = null,
+    supportsImageInput: Boolean = true,
 ): List<Tool> {
     if (workspaceId.isNullOrBlank()) return emptyList()
     val layout = workspaceRepository.layout(workspaceId) ?: return emptyList()
@@ -60,7 +58,17 @@ suspend fun createWorkspaceTools(
         ?.let { manager -> conversationId?.let { BackgroundShell(manager, it) } }
 
     return buildList {
-        add(createReadFileTool(workspaceId, layout, ::needsApproval, workspaceRepository))
+        addAll(
+            createWorkspaceReadTools(
+                layout = layout,
+                needsApproval = needsApproval("workspace_read_file"),
+                supportsImageInput = supportsImageInput,
+                readText = { path -> workspaceRepository.readTextInRootfs(workspaceId, path) },
+                readImage = { path ->
+                    saveToolImage(workspaceRepository.readRootfsBuffer(workspaceId, path).toByteArray())
+                },
+            )
+        )
         if (workspace.capabilities().fileWriteTools) {
             add(createWriteFileTool(workspaceId, layout, ::needsApproval, workspaceRepository))
             add(createEditFileTool(workspaceId, layout, ::needsApproval, workspaceRepository))
@@ -74,50 +82,67 @@ suspend fun createWorkspaceTools(
 }
 
 private val IMAGE_EXTENSIONS = setOf(
-    "png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "heic", "heif", "avif", "ico",
+    "png", "jpg", "jpeg", "gif", "webp", "bmp", "heic", "heif", "avif", "ico",
 )
 
 private fun String.isImagePath(): Boolean =
     substringAfterLast('.', "").lowercase() in IMAGE_EXTENSIONS
 
-private fun createReadFileTool(
-    workspaceId: String,
+internal fun createWorkspaceReadTools(
     layout: WorkspaceLayout,
-    needsApproval: (String) -> Boolean,
-    workspaceRepository: WorkspaceRepository,
-) = Tool(
-    name = "workspace_read_file",
-    description = """
-        Read a file using the assistant's bound workspace Rootfs. Paths must be absolute inside Rootfs.
-        Use ${layout.workspaceDir} for the workspace files area.
-        Supports UTF-8 text files and image files (png, jpg, jpeg, gif, webp, bmp, svg, heic, heif, avif, ico).
-    """.trimIndent().replace("\n", " "),
-    parameters = {
-        InputSchema.Obj(
-            properties = buildJsonObject {
-                putPathProperty(layout, required = true)
-            },
-            required = listOf("path"),
+    needsApproval: Boolean,
+    supportsImageInput: Boolean,
+    readText: suspend (String) -> String,
+    readImage: suspend (String) -> UIMessagePart.Image,
+): List<Tool> {
+    // 两个入口共用路径约束、读取权限与图片处理流程。
+    fun readTool(name: String, description: String, imageOnly: Boolean) = Tool(
+        name = name,
+        description = description,
+        parameters = {
+            InputSchema.Obj(
+                properties = buildJsonObject { putPathProperty(layout, required = true) },
+                required = listOf("path"),
+            )
+        },
+        needsApproval = { needsApproval },
+        execute = { args ->
+            val path = args.jsonObject.absolutePath("path")
+            if (imageOnly || path.isImagePath()) {
+                require(supportsImageInput) { "The current model does not support image input." }
+                imageToolOutput("path", path, readImage(path))
+            } else {
+                val text = readText(path)
+                listOf(UIMessagePart.Text(buildJsonObject {
+                    put("path", path)
+                    put("text", text)
+                }.toString()))
+            }
+        },
+    )
+
+    return buildList {
+        add(
+            readTool(
+                name = "workspace_read_file",
+                description = "Read a UTF-8 file by absolute path in the bound workspace. " +
+                    "Use ${layout.workspaceDir} for workspace files." +
+                    if (supportsImageInput) " Image files are attached directly for visual inspection." else "",
+                imageOnly = false,
+            )
         )
-    },
-    needsApproval = { needsApproval("workspace_read_file") },
-    execute = {
-        val path = it.jsonObject.absolutePath("path")
-        if (path.isImagePath()) {
-            workspaceRepository.readImageInRootfs(workspaceId, path)
-        } else {
-            val text = workspaceRepository.readTextInRootfs(workspaceId, path)
-            listOf(
-                UIMessagePart.Text(
-                    buildJsonObject {
-                        put("path", path)
-                        put("text", text)
-                    }.toString()
+        if (supportsImageInput) {
+            add(
+                readTool(
+                    name = "workspace_read_image",
+                    description = "View an image from an absolute workspace path directly in your visual context, " +
+                        "even if the file has no extension (up to 8 MiB).",
+                    imageOnly = true,
                 )
             )
         }
-    },
-)
+    }
+}
 
 private fun createWriteFileTool(
     workspaceId: String,
@@ -424,25 +449,6 @@ private suspend fun WorkspaceRepository.readRootfsBuffer(
         "File is too large to read: $path (${size / 1024 / 1024}MB, max ${MAX_READ_FILE_BYTES / 1024 / 1024}MB). Use shell commands like head, tail, or grep to read parts of it."
     }
     return ByteArrayOutputStream(size.toInt()).also { exportAbsoluteFile(workspaceId, path, it) }
-}
-
-private suspend fun WorkspaceRepository.readImageInRootfs(
-    workspaceId: String,
-    path: String,
-): List<UIMessagePart> {
-    val bytes = readRootfsBuffer(workspaceId, path).toByteArray()
-
-    val filesManager = getKoin().get<FilesManager>()
-    val uris = filesManager.createChatFilesByByteArrays(listOf(bytes))
-    return listOf(
-        UIMessagePart.Image(url = uris.first().toString()),
-        UIMessagePart.Text(
-            buildJsonObject {
-                put("path", path)
-                put("description", "Image file read successfully")
-            }.toString()
-        ),
-    )
 }
 
 private fun kotlinx.serialization.json.JsonObject.absolutePath(name: String): String {

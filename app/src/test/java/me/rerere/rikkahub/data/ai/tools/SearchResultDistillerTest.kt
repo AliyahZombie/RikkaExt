@@ -316,7 +316,7 @@ private class FakeDistillProvider(
     ): Flow<StreamChunk> {
         streamRequests += RecordedRequest(messages, params)
         val isDistillRequest = messages.lastOrNull()?.role == MessageRole.USER &&
-            messages.last().toText().contains("extraction pass")
+            messages.getOrNull(messages.lastIndex - 1)?.getTools()?.any { it.isExecuted } == true
         if (isDistillRequest && distillStream != null) {
             return flow { distillStream.invoke(this) }
         }
