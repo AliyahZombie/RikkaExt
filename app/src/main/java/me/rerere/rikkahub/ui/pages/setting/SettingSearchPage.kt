@@ -45,18 +45,19 @@ import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.AutoAIIcon
+import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.ItemAction
 import me.rerere.rikkahub.ui.components.ui.ItemActionMenu
 import me.rerere.rikkahub.ui.components.ui.Tag
 import me.rerere.rikkahub.ui.components.ui.TagType
 import me.rerere.rikkahub.ui.components.ui.longPressReorder
+import me.rerere.rikkahub.ui.components.ui.switchItem
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.utils.plus
 import me.rerere.search.SearchCommonOptions
 import me.rerere.search.SearchService
 import me.rerere.search.SearchServiceOptions
-import me.rerere.ui.components.FormItem
 import me.rerere.ui.components.OutlinedNumberInput
 import me.rerere.ui.components.RikkaConfirmDialog
 import org.koin.androidx.compose.koinViewModel
@@ -351,31 +352,67 @@ private fun CommonOptions(
     var commonOptions by remember(settings.searchCommonOptions) {
         mutableStateOf(settings.searchCommonOptions)
     }
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = CustomColors.listItemColors.containerColor
-        )
+    CardGroup(
+        title = {
+            Text(stringResource(R.string.setting_page_search_common_options))
+        },
+        modifier = Modifier.animateContentSize(),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+        formItem(
+            headlineContent = {
+                Text(stringResource(R.string.setting_page_search_result_size))
+            }
         ) {
-            Text(
-                text = stringResource(R.string.setting_page_search_common_options),
-                style = MaterialTheme.typography.titleMedium
+            OutlinedNumberInput(
+                value = commonOptions.resultSize,
+                onValueChange = {
+                    commonOptions = commonOptions.copy(resultSize = it.coerceAtLeast(1))
+                    onUpdate(commonOptions)
+                },
+                modifier = Modifier.fillMaxWidth()
             )
+        }
 
-            FormItem(
-                label = {
-                    Text(stringResource(R.string.setting_page_search_result_size))
-                }
+        switchItem(
+            checked = commonOptions.enableResultDistillation,
+            onCheckedChange = { enabled ->
+                commonOptions = commonOptions.copy(enableResultDistillation = enabled)
+                onUpdate(commonOptions)
+            },
+            headlineContent = {
+                Text(stringResource(R.string.setting_page_search_distillation_title))
+            },
+            supportingContent = {
+                Text(stringResource(R.string.setting_page_search_distillation_desc))
+            },
+        )
+
+        if (commonOptions.enableResultDistillation) {
+            switchItem(
+                checked = commonOptions.useFastModelForDistillation,
+                onCheckedChange = { enabled ->
+                    commonOptions = commonOptions.copy(useFastModelForDistillation = enabled)
+                    onUpdate(commonOptions)
+                },
+                headlineContent = {
+                    Text(stringResource(R.string.setting_page_search_distillation_fast_model))
+                },
+                supportingContent = {
+                    Text(stringResource(R.string.setting_page_search_distillation_fast_model_desc))
+                },
+            )
+            formItem(
+                headlineContent = {
+                    Text(stringResource(R.string.setting_page_search_distillation_threshold))
+                },
+                supportingContent = {
+                    Text(stringResource(R.string.setting_page_search_distillation_threshold_desc))
+                },
             ) {
                 OutlinedNumberInput(
-                    value = commonOptions.resultSize,
-                    onValueChange = {
-                        commonOptions = commonOptions.copy(resultSize = it)
+                    value = commonOptions.distillationThresholdChars,
+                    onValueChange = { value ->
+                        commonOptions = commonOptions.copy(distillationThresholdChars = value.coerceAtLeast(0))
                         onUpdate(commonOptions)
                     },
                     modifier = Modifier.fillMaxWidth()

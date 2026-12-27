@@ -226,11 +226,21 @@ function buildCitationUrlMap(parts: UIMessagePart[]): Map<string, string> {
 
   parts.forEach((part) => {
     if (part.type !== "tool" || part.toolName !== "search_web") return;
-    const outputText = part.output
-      .filter((outputPart): outputPart is { type: "text"; text: string } => outputPart.type === "text")
-      .map((outputPart) => outputPart.text)
-      .join("\n");
-    const parsed = parseToolOutputJson(outputText);
+    let parsed: unknown = null;
+    for (const outputPart of part.output) {
+      const payload = outputPart.metadata?.tool_display_payload;
+      if (payload && typeof payload === "object" && !Array.isArray(payload)) {
+        parsed = payload;
+        break;
+      }
+    }
+    if (!parsed) {
+      const outputText = part.output
+        .filter((outputPart): outputPart is { type: "text"; text: string } => outputPart.type === "text")
+        .map((outputPart) => outputPart.text)
+        .join("\n");
+      parsed = parseToolOutputJson(outputText);
+    }
     if (!parsed || typeof parsed !== "object") return;
     const items = (parsed as { items?: unknown }).items;
     if (!Array.isArray(items)) return;

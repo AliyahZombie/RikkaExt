@@ -25,6 +25,7 @@ import me.rerere.ai.ui.limitContext
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.ai.prompts.buildMemoryPrompt
 import me.rerere.rikkahub.data.ai.tools.ChatToolFactory
+import me.rerere.rikkahub.data.ai.tools.ContextReusingSearchDistiller
 import me.rerere.rikkahub.data.ai.transformers.Base64ImageToLocalFileTransformer
 import me.rerere.rikkahub.data.ai.transformers.DocumentAsPromptTransformer
 import me.rerere.rikkahub.data.ai.transformers.InputMessageTransformer
@@ -42,6 +43,7 @@ import me.rerere.rikkahub.data.ai.transformers.transformThinkTags
 import me.rerere.rikkahub.data.ai.transformers.transforms
 import me.rerere.rikkahub.data.ai.transformers.visualTransforms
 import me.rerere.rikkahub.data.datastore.Settings
+import me.rerere.rikkahub.data.datastore.findModelById
 import me.rerere.rikkahub.data.datastore.findProvider
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.Conversation
@@ -51,6 +53,7 @@ import me.rerere.rikkahub.data.model.getChatModelOf
 import me.rerere.rikkahub.data.repository.MemoryRepository
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
 import me.rerere.rikkahub.data.repository.memoryId
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
 
@@ -72,6 +75,7 @@ class ChatTurnContext(
     val workspaceCwd: String?,
     val memories: List<MemoryFile>,
     val tools: List<Tool>,
+    internal val activeProcessingStatus: AtomicReference<MutableStateFlow<String?>?> = AtomicReference(null),
 )
 
 /** 把会话变成发给模型的请求：系统提示词、上下文裁剪、输入输出转换都在这里 */
@@ -107,6 +111,29 @@ class ChatRequestFactory(
         val model = settings.getChatModelOf(conversation)
             ?: throw IllegalStateException("No chat model selected")
         val provider = model.findProvider(settings.providers) ?: error("Provider not found")
+        val activeProcessingStatus = AtomicReference<MutableStateFlow<String?>?>(null)
+        val fastModel = settings.findModelById(settings.fastModelId)
+        val fastDistillModel = fastModel.takeIf { settings.searchCommonOptions.useFastModelForDistillation }
+        val distillModel = fastDistillModel ?: model
+        val distillProvider = distillModel.findProvider(settings.providers) ?: provider
+        val searchDistiller = ContextReusingSearchDistiller(
+            provider = usageRecorder.wrap(
+                providerManager.getProviderByType(distillProvider),
+                UsageTag(UsageSource.SEARCH_DISTILL, assistant.id, conversation.id),
+            ),
+            providerSetting = distillProvider,
+            retryPolicy = settings.retryPolicy(),
+            stream = assistant.streamOutput,
+            model = fastDistillModel,
+            reasoningLevel = if (fastDistillModel != null) {
+                settings.fastModelReasoningLevel
+            } else {
+                ReasoningLevel.AUTO
+            },
+            customPrompt = settings.searchDistillationPrompt,
+            statusText = { context.getString(R.string.chat_page_distilling_search) },
+            processingStatus = activeProcessingStatus::get,
+        )
         return ChatTurnContext(
             settings = settings,
             assistant = assistant,
@@ -122,7 +149,9 @@ class ChatRequestFactory(
                 model = model,
                 conversationId = conversation.id,
                 workspaceCwd = conversation.workspaceCwd,
+                searchResultDistiller = searchDistiller,
             ),
+            activeProcessingStatus = activeProcessingStatus,
         )
     }
 
@@ -138,6 +167,7 @@ class ChatRequestFactory(
         takePendingParts: suspend () -> List<UIMessagePart> = { emptyList() },
         pauseAfterTools: (UIMessage) -> Boolean = { false },
     ): Pair<AgentRequest, AgentHooks> {
+        turn.activeProcessingStatus.set(processingStatus)
         val request = AgentRequest(
             provider = usageRecorder.wrap(
                 providerManager.getProviderByType(turn.providerSetting),

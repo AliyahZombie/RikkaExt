@@ -60,7 +60,7 @@ object FirecrawlSearchService : SearchService<SearchServiceOptions.FirecrawlOpti
                     put("type", "array")
                     put(
                         "description",
-                        "Optional list of categories to filter search results by: `github`, `research`, empty value means no filtering, default value is empty"
+                        "Optional list of categories to filter search results by: `developer` (code repositories, READMEs, issues, docs), `research` (academic papers), `pdf`; omit for no filtering"
                     )
                     put("items", buildJsonObject {
                         put("type", "string")
@@ -95,6 +95,8 @@ object FirecrawlSearchService : SearchService<SearchServiceOptions.FirecrawlOpti
 
             val sources = params["sources"].asStringList()
             val categories = params["categories"].asStringList()
+                ?.map { normalizeCategory(it) }
+                ?.distinct()
 
             val body = buildJsonObject {
                 put("query", query)
@@ -124,7 +126,8 @@ object FirecrawlSearchService : SearchService<SearchServiceOptions.FirecrawlOpti
 
             val response = httpClient.newCall(request).await()
             if (!response.isSuccessful) {
-                error("response failed #${response.code}")
+                val errBody = runCatching { response.body.string() }.getOrNull()?.take(300).orEmpty()
+                error("response failed #${response.code}${if (errBody.isNotBlank()) ": $errBody" else ""}")
             }
 
             val bodyString = response.body.string()
@@ -187,7 +190,8 @@ object FirecrawlSearchService : SearchService<SearchServiceOptions.FirecrawlOpti
 
             val response = httpClient.newCall(request).await()
             if (!response.isSuccessful) {
-                error("response failed #${response.code}")
+                val errBody = runCatching { response.body.string() }.getOrNull()?.take(300).orEmpty()
+                error("response failed #${response.code}${if (errBody.isNotBlank()) ": $errBody" else ""}")
             }
 
             val bodyString = response.body.string()
@@ -224,6 +228,12 @@ object FirecrawlSearchService : SearchService<SearchServiceOptions.FirecrawlOpti
             else -> null
         }
     }
+
+    // Firecrawl v2 已废弃 github 分类并替换为 developer，做一层兼容映射防止模型仍传旧值触发 400
+    internal fun normalizeCategory(raw: String): String = when (raw.trim().lowercase()) {
+        "github" -> "developer"
+        else -> raw.trim().lowercase()
+    }
 }
 
 @Serializable
@@ -246,6 +256,3 @@ data class FirecrawlSearchResultData(
     val web: List<FirecrawlSearchResultWebItem>? = emptyList(),
     val news: List<FirecrawlSearchResultNewsItem>? = emptyList(),
 )
-
-
-

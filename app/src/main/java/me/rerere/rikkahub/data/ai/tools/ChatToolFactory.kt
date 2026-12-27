@@ -53,6 +53,7 @@ class ChatToolFactory(
         model: Model,
         conversationId: Uuid,
         workspaceCwd: String? = null,
+        searchResultDistiller: SearchResultDistiller? = null,
     ): List<Tool> {
         val workspaceTools =
             createWorkspaceToolsIfReady(assistant.workspaceId?.toString(), workspaceCwd, conversationId)
@@ -61,7 +62,7 @@ class ChatToolFactory(
                 addAll(buildMemoryTools(memoryRepository, assistant.memoryId))
             }
             if (shouldUseExternalWebSearch(assistant, model)) {
-                addAll(createSearchTools(settings))
+                addAll(createSearchTools(settings, searchResultDistiller))
             }
             addAll(localTools.getTools(assistant.localTools))
             if (assistant.enableRecentChatsReference) {
@@ -121,16 +122,18 @@ class ChatToolFactory(
         val outputDir = File(context.filesDir, FileFolders.TOOL_OUTPUTS).apply { mkdirs() }
         File(outputDir, fileName).writeText(fullText)
 
+        val preservedMetadata = textParts.firstOrNull { it.metadata != null }?.metadata
         return listOf(
             UIMessagePart.Text(
-                buildString {
+                text = buildString {
                     appendLine("[Tool output truncated: $totalChars characters total]")
                     appendLine("Full output saved to: /tool_outputs/$fileName")
                     appendLine("Use shell to read: `cat /tool_outputs/$fileName`")
                     appendLine("Use shell to search: `grep \"pattern\" /tool_outputs/$fileName`")
                     appendLine()
                     append(fullText.take(TOOL_OUTPUT_PREVIEW_CHARS))
-                }
+                },
+                metadata = preservedMetadata,
             )
         ) + output.filter { it !is UIMessagePart.Text }
     }

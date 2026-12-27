@@ -2,6 +2,7 @@ package me.rerere.ai.agent
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.FlowCollector
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.json.buildJsonObject
@@ -34,6 +35,10 @@ internal class AgentLoop(
 
     // 本轮的助手消息；新的一轮在第一次请求模型时才创建
     private var message: UIMessage?
+
+    // 最近一次请求模型时实际发出的前缀请求和对应的 part 起始位置，供工具旁路请求复用缓存前缀
+    private var lastStepRequest: StepRequest? = null
+    private var lastStepPartsFrom: Int = 0
 
     init {
         val last = request.messages.lastOrNull()
@@ -96,6 +101,8 @@ internal class AgentLoop(
             parts = emptyList(),
             modelId = params.model.id,
         )
+        lastStepRequest = StepRequest(step.messages, params)
+        lastStepPartsFrom = base.parts.size
         val generated = if (request.stream) {
             stream(step.messages, params, base)
         } else {
@@ -174,16 +181,48 @@ internal class AgentLoop(
 
     // 按调用顺序逐个执行，每执行完一个就更新一次，中途取消时已经执行的结果不会丢
     private suspend fun executeTools() {
-        val tools = checkNotNull(message).getTools().filter { !it.isExecuted }
+        val snapshot = checkNotNull(message)
+        val tools = snapshot.getTools().filter { !it.isExecuted }
+        val stepPartsFrom = if (lastStepRequest != null) {
+            lastStepPartsFrom
+        } else {
+            snapshot.parts.indexOfLast { it.isModelsTurn() } + 1
+        }
         for (tool in tools) {
             // 只给真正运行的工具计时；开始时先写一次，界面才能在执行中实时显示耗时
             val runs = tool.approvalState == ToolApprovalState.Auto || tool.approvalState == ToolApprovalState.Approved
             if (runs) updateTool(tool.toolCallId) { it.copy(startedAt = Clock.System.now(), finishedAt = null) }
-            val output = execute(tool)
+            val currentMessage = checkNotNull(message)
+            val toolContext = ToolExecutionContext(
+                toolCallId = tool.toolCallId,
+                assistantMessage = currentMessage,
+                stepPartsFrom = stepPartsFrom,
+                stepRequestProvider = { resolveStepRequest(snapshot, stepPartsFrom) },
+            )
+            val output = withContext(toolContext) { execute(tool) }
             updateTool(tool.toolCallId) {
                 it.copy(output = output, finishedAt = if (runs) Clock.System.now() else it.finishedAt)
             }
         }
+    }
+
+    /**
+     * 取得触发当前待执行工具批的那一步请求上下文。
+     * 正常流程直接复用刚跑完的 [lastStepRequest]；审批后新开 [AgentLoop] 恢复执行时没有缓存，
+     * 按本批工具之前的历史按需调用一次 [AgentHooks.prepareStep] 还原相同的前缀。
+     */
+    private suspend fun resolveStepRequest(snapshot: UIMessage, partsFrom: Int): StepRequest {
+        lastStepRequest?.let { return it }
+        val prefixMessages = if (partsFrom == 0) {
+            history
+        } else {
+            history + snapshot.copy(parts = snapshot.parts.take(partsFrom))
+        }
+        val prepared = hooks.prepareStep(prefixMessages)
+        val stepRequest = StepRequest(prepared.messages, prepared.params.copy(tools = request.tools))
+        lastStepRequest = stepRequest
+        lastStepPartsFrom = partsFrom
+        return stepRequest
     }
 
     private suspend fun updateTool(toolCallId: String, transform: (UIMessagePart.Tool) -> UIMessagePart.Tool) {

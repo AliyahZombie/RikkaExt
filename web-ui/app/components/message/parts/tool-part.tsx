@@ -473,7 +473,15 @@ export function ToolPart({
     [tool.output],
   );
 
-  const outputContent = React.useMemo(() => safeJsonParse(outputText), [outputText]);
+  const outputContent = React.useMemo(() => {
+    for (const part of tool.output) {
+      const payload = part.metadata?.tool_display_payload;
+      if (payload && typeof payload === "object" && !Array.isArray(payload)) {
+        return payload;
+      }
+    }
+    return safeJsonParse(outputText);
+  }, [tool.output, outputText]);
 
   const hasMediaOutput = React.useMemo(
     () => tool.output.some((p) => p.type === "image" || p.type === "video" || p.type === "audio"),

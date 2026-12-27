@@ -142,4 +142,18 @@ class MessageMetadataTest {
         )
         assertEquals(diff, part.metadataAs<DiffMetadata>()?.diff)
     }
+
+    @Test
+    fun `tool display metadata round trip`() {
+        val payload = buildJsonObject {
+            put("answer", "Paris")
+        }
+        val part = UIMessagePart.Text(
+            text = "distilled summary",
+            metadata = ToolDisplayMetadata(payload = payload, distilled = true).toMetadata(),
+        )
+        val restored = part.metadataAs<ToolDisplayMetadata>()
+        assertEquals("Paris", restored?.payload?.get("answer")?.jsonPrimitive?.content)
+        assertEquals(true, restored?.distilled)
+    }
 }

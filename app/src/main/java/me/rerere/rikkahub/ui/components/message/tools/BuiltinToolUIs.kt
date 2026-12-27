@@ -46,6 +46,9 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import me.rerere.ai.ui.ToolDisplayMetadata
+import me.rerere.ai.ui.UIMessagePart
+import me.rerere.ai.ui.metadataAs
 import me.rerere.common.http.jsonObjectOrNull
 import me.rerere.rikkahub.ui.components.richtext.CodeHighlightText
 import me.rerere.hugeicons.HugeIcons
@@ -251,7 +254,12 @@ object SearchWebToolUI : ToolUIRenderer {
             DefaultToolPreview(context = context)
             return
         }
-        SearchWebPreview(arguments = context.arguments, content = content)
+        SearchWebPreview(
+            arguments = context.arguments,
+            content = content,
+            distilledText = context.tool.distilledOutputText(),
+            fallbackReason = context.tool.distillFallbackReason(),
+        )
     }
 }
 
@@ -286,7 +294,11 @@ object ScrapeWebToolUI : ToolUIRenderer {
             DefaultToolPreview(context = context)
             return
         }
-        ScrapeWebPreview(content = content)
+        ScrapeWebPreview(
+            content = content,
+            distilledText = context.tool.distilledOutputText(),
+            fallbackReason = context.tool.distillFallbackReason(),
+        )
     }
 }
 
@@ -726,10 +738,24 @@ private fun formatMinutes(minutes: Long): String {
     }
 }
 
+private fun UIMessagePart.Tool.distilledOutputText(): String? {
+    val isDistilled = output.any { it.metadataAs<ToolDisplayMetadata>()?.distilled == true }
+    if (!isDistilled) return null
+    return output.filterIsInstance<UIMessagePart.Text>()
+        .joinToString("\n") { it.text }
+        .takeIf { it.isNotBlank() }
+}
+
+private fun UIMessagePart.Tool.distillFallbackReason(): String? =
+    output.firstNotNullOfOrNull { it.metadataAs<ToolDisplayMetadata>()?.fallbackReason }
+        ?.takeIf { it.isNotBlank() }
+
 @Composable
 private fun SearchWebPreview(
     arguments: JsonElement,
     content: JsonElement,
+    distilledText: String? = null,
+    fallbackReason: String? = null,
 ) {
     val context = LocalContext.current
     val items = content.jsonObject["items"]?.jsonArray ?: emptyList()
@@ -776,6 +802,53 @@ private fun SearchWebPreview(
                             )
                         }
                     }
+                }
+            }
+        }
+
+        if (distilledText != null) {
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    )
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .padding(16.dp)
+                            .fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.chat_message_tool_distilled_summary),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        )
+                        MarkdownBlock(
+                            content = distilledText,
+                            modifier = Modifier.fillMaxWidth(),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+            }
+        }
+
+        if (fallbackReason != null) {
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                    )
+                ) {
+                    Text(
+                        text = "Distillation fallback: $fallbackReason",
+                        modifier = Modifier
+                            .padding(12.dp)
+                            .fillMaxWidth(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                    )
                 }
             }
         }
@@ -893,7 +966,11 @@ private fun SearchWebPreview(
 }
 
 @Composable
-private fun ScrapeWebPreview(content: JsonElement) {
+private fun ScrapeWebPreview(
+    content: JsonElement,
+    distilledText: String? = null,
+    fallbackReason: String? = null,
+) {
     val urls = content.jsonObject["urls"]?.jsonArray ?: emptyList()
 
     LazyColumn(
@@ -909,6 +986,53 @@ private fun ScrapeWebPreview(content: JsonElement) {
                     urls.joinToString(", ") { it.getStringContent("url") ?: "" }
                 )
             )
+        }
+
+        if (distilledText != null) {
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    )
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .padding(16.dp)
+                            .fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.chat_message_tool_distilled_summary),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        )
+                        MarkdownBlock(
+                            content = distilledText,
+                            modifier = Modifier.fillMaxWidth(),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+            }
+        }
+
+        if (fallbackReason != null) {
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                    )
+                ) {
+                    Text(
+                        text = "Distillation fallback: $fallbackReason",
+                        modifier = Modifier
+                            .padding(12.dp)
+                            .fillMaxWidth(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                    )
+                }
+            }
         }
 
         items(urls) { url ->

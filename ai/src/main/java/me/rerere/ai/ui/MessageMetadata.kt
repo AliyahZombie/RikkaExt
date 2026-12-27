@@ -121,6 +121,22 @@ data class DiffMetadata(
 ) : PartMetadata
 
 /**
+ * 搜索/抓取类工具(如 search_web, scrape_web)输出部件的元数据,
+ * 携带完整结构化结果供 UI 卡片渲染和引用跳转使用, 不会发送给 API。
+ * [payload] 的 JSON 结构与旧版直接写在 output 文本里的格式保持一致, 便于 Android 与 Web UI 统一双读。
+ */
+@Serializable
+data class ToolDisplayMetadata(
+    @SerialName("tool_display_payload")
+    val payload: JsonObject? = null,
+    @SerialName("tool_distilled")
+    val distilled: Boolean? = null,
+    /** 旁路提炼降级原因（仅用于本地详情诊断展示，不发送给 API） */
+    @SerialName("tool_distill_fallback_reason")
+    val fallbackReason: String? = null,
+) : PartMetadata
+
+/**
  * 将 metadata 解析为类型化的 [PartMetadata], 解析失败或 metadata 为 null 时返回 null
  *
  * 由于 json 配置了 ignoreUnknownKeys, 不同 provider 的 metadata 互不干扰

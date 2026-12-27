@@ -3,6 +3,7 @@ package me.rerere.ai.agent
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.flow
@@ -607,6 +608,71 @@ class AgentLoopTest {
 
         assertEquals(0, noticeHooks.calls)
         assertTrue(message.parts.none { it is UIMessagePart.Notice })
+    }
+
+    @Test
+    fun `tool execution receives current step context without extra prepareStep calls`() = runTest {
+        var capturedCallId: String? = null
+        var capturedStepPartsFrom: Int? = null
+        var capturedPrefixRoles: List<MessageRole>? = null
+        var capturedToolNames: List<String>? = null
+        val search = tool("search_web") {
+            val ctx = checkNotNull(currentCoroutineContext()[ToolExecutionContext])
+            capturedCallId = ctx.toolCallId
+            capturedStepPartsFrom = ctx.stepPartsFrom
+            val step = ctx.stepRequest()
+            capturedPrefixRoles = step.messages.map { it.role }
+            capturedToolNames = step.params.tools.map { it.name }
+            ok()
+        }
+        provider.stream {
+            toolCall("call-1", "search_web", """{"query":"kotlin"}""")
+            finish()
+        }
+        provider.stream {
+            text("done")
+            finish()
+        }
+
+        runToEnd(request(tools = listOf(search)))
+
+        assertEquals("call-1", capturedCallId)
+        assertEquals(0, capturedStepPartsFrom)
+        assertEquals(listOf(MessageRole.USER), capturedPrefixRoles)
+        assertEquals(listOf("search_web"), capturedToolNames)
+        // 正常执行直接复用第一步缓存的 StepRequest，不会额外调用 prepareStep
+        assertEquals(2, hooks.prepared.size)
+    }
+
+    @Test
+    fun `resumed tool execution reconstructs step context lazily on demand`() = runTest {
+        var capturedPrefixRoles: List<MessageRole>? = null
+        val search = tool("search_web", needsApproval = true) {
+            val ctx = checkNotNull(currentCoroutineContext()[ToolExecutionContext])
+            capturedPrefixRoles = ctx.stepRequest().messages.map { it.role }
+            ok()
+        }
+        val approvedAssistant = assistant(
+            UIMessagePart.Tool(
+                toolCallId = "call-1",
+                toolName = "search_web",
+                input = """{"query":"kotlin"}""",
+                approvalState = ToolApprovalState.Approved,
+            )
+        )
+        provider.stream {
+            text("after approval")
+            finish()
+        }
+
+        runToEnd(
+            request(
+                messages = listOf(UIMessage.user("hi"), approvedAssistant),
+                tools = listOf(search),
+            )
+        )
+
+        assertEquals(listOf(MessageRole.USER), capturedPrefixRoles)
     }
 }
 

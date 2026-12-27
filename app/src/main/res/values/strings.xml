@@ -257,6 +257,8 @@
   <string name="chat_page_compress_context_desc">Compress the conversation into a summary to save tokens</string>
   <string name="chat_page_compress_context_title">Compress Conversation History</string>
   <string name="chat_page_compressing">Compressing...</string>
+  <string name="chat_page_distilling_search">Distilling search results…</string>
+  <string name="chat_message_tool_distilled_summary">Extracted Context</string>
   <string name="chat_page_conversation_system_prompt">Conversation System Prompt</string>
   <string name="chat_page_conversation_system_prompt_clear">Clear</string>
   <string name="chat_page_conversation_system_prompt_hint">Override the assistant\'s system prompt for this conversation</string>
@@ -864,6 +866,10 @@
   <string name="setting_page_search_config">Configuration</string>
   <string name="setting_page_search_delete_provider">Delete Provider</string>
   <string name="setting_page_search_result_size">Result Size</string>
+  <string name="setting_page_search_distillation_title">Distill search results</string>
+  <string name="setting_page_search_distillation_desc">Summarize raw search and web page results by intent before adding them to context</string>
+  <string name="setting_page_search_distillation_threshold">Distillation threshold (chars)</string>
+  <string name="setting_page_search_distillation_threshold_desc">Skip distillation when raw results are shorter than this; set to 0 to always distill</string>
   <string name="setting_page_search_service">Search Service</string>
   <string name="setting_page_search_service_desc">Set up search service</string>
   <string name="setting_page_search_test">Test Search</string>
@@ -1638,6 +1644,7 @@
   <string name="stats_page_no_usage">No token usage in this period</string>
   <string name="stats_page_source_chat">Chat</string>
   <string name="stats_page_source_compression">Compression</string>
+  <string name="stats_page_source_search_distill">Search Distillation</string>
   <string name="stats_page_source_title">Titles</string>
   <string name="stats_page_source_suggestion">Suggestions</string>
   <string name="stats_page_source_translation">Translation</string>
@@ -1988,4 +1995,8 @@
   <string name="workspace_detail_exit_selection">Exit selection</string>
   <string name="workspace_detail_name_exists">A file or folder with this name already exists</string>
   <string name="chat_generation_provider_busy">Provider is temporarily busy</string>
+  <string name="setting_page_search_distillation_fast_model">Use fast model for distillation</string>
+  <string name="setting_page_search_distillation_fast_model_desc">Use the configured fast model with only search results and extraction intent for quicker distillation</string>
+  <string name="setting_model_page_prompt_search_distillation">Search result distillation</string>
+  <string name="setting_model_page_search_distillation_prompt_vars">Available placeholders are {{kind}}, {{subject}}, and {{intent}}. Search results or page content are appended separately.</string>
 </resources>

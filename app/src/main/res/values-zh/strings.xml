@@ -257,6 +257,8 @@
   <string name="chat_page_compress_context_desc">将对话压缩为摘要以节省令牌</string>
   <string name="chat_page_compress_context_title">压缩对话历史</string>
   <string name="chat_page_compressing">正在压缩...</string>
+  <string name="chat_page_distilling_search">正在提炼搜索结果…</string>
+  <string name="chat_message_tool_distilled_summary">已提炼上下文</string>
   <string name="chat_page_conversation_system_prompt">对话系统提示</string>
   <string name="chat_page_conversation_system_prompt_clear">清除</string>
   <string name="chat_page_conversation_system_prompt_hint">覆盖此对话的助手系统提示</string>
@@ -834,6 +836,10 @@
   <string name="setting_page_search_config">配置</string>
   <string name="setting_page_search_delete_provider">删除提供商</string>
   <string name="setting_page_search_result_size">结果数量</string>
+  <string name="setting_page_search_distillation_title">提炼搜索与抓取结果</string>
+  <string name="setting_page_search_distillation_desc">复用当前上下文缓存，按搜索意图先提炼网页结果再写入对话，大幅减少上下文占用</string>
+  <string name="setting_page_search_distillation_threshold">触发提炼阈值（字符数）</string>
+  <string name="setting_page_search_distillation_threshold_desc">原始结果字符数小于该值时跳过提炼；设为 0 表示始终提炼</string>
   <string name="setting_page_search_service">搜索服务</string>
   <string name="setting_page_search_service_desc">设置搜索服务</string>
   <string name="setting_page_search_test">测试搜索</string>
@@ -1637,6 +1643,7 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="stats_page_no_usage">此期间无 Token 使用量</string>
   <string name="stats_page_source_chat">聊天</string>
   <string name="stats_page_source_compression">压缩</string>
+  <string name="stats_page_source_search_distill">搜索提炼</string>
   <string name="stats_page_source_title">标题</string>
   <string name="stats_page_source_suggestion">建议</string>
   <string name="stats_page_source_translation">翻译</string>
@@ -1990,4 +1997,8 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="workspace_detail_exit_selection">退出选择</string>
   <string name="workspace_detail_name_exists">已存在同名的文件或文件夹</string>
   <string name="chat_generation_provider_busy">提供商暂时繁忙</string>
+  <string name="setting_page_search_distillation_fast_model">使用快速模型提炼</string>
+  <string name="setting_page_search_distillation_fast_model_desc">使用已配置的快速模型，仅发送搜索结果和提炼意图，以更快完成提炼</string>
+  <string name="setting_model_page_prompt_search_distillation">搜索结果提炼</string>
+  <string name="setting_model_page_search_distillation_prompt_vars">可用占位符：{{kind}}、{{subject}}、{{intent}}。搜索结果或网页内容会单独附加。</string>
 </resources>

@@ -103,8 +103,18 @@ interface SearchService<T : SearchServiceOptions> {
 
 @Serializable
 data class SearchCommonOptions(
-    val resultSize: Int = 10
-)
+    val resultSize: Int = 10,
+    /** 是否开启搜索/抓取结果旁路提炼（复用当前上下文前缀缓存，按 intent 压缩结果） */
+    val enableResultDistillation: Boolean = true,
+    /** 触发旁路提炼的原始结果字符数阈值，0 表示始终提炼 */
+    val distillationThresholdChars: Int = DEFAULT_DISTILLATION_THRESHOLD_CHARS,
+    /** 将搜索/抓取结果提炼交给已配置的快速模型 */
+    val useFastModelForDistillation: Boolean = false,
+) {
+    companion object {
+        const val DEFAULT_DISTILLATION_THRESHOLD_CHARS = 3_000
+    }
+}
 
 @Serializable
 data class SearchResult(

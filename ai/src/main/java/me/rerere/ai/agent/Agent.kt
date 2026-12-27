@@ -8,6 +8,8 @@ import me.rerere.ai.provider.ProviderSetting
 import me.rerere.ai.provider.TextGenerationParams
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 
 /**
  * 一次 agent 运行的输入。
@@ -69,6 +71,25 @@ data class StepRequest(
     val messages: List<UIMessage>,
     val params: TextGenerationParams,
 )
+
+/**
+ * 当前工具执行时的步骤上下文快照，通过协程上下文透传给工具的 `execute`。
+ *
+ * 包含触发本批工具调用的那一步请求（[stepRequest]）、本轮助手消息（[assistantMessage]）
+ * 以及本步新增 part 的起始下标（[stepPartsFrom]）。工具可据此在保留完整前缀缓存的前提下
+ * 发起旁路模型请求（例如按 intent 提炼搜索或抓取结果）。
+ */
+class ToolExecutionContext(
+    val toolCallId: String,
+    val assistantMessage: UIMessage,
+    val stepPartsFrom: Int,
+    private val stepRequestProvider: suspend () -> StepRequest,
+) : AbstractCoroutineContextElement(Key) {
+    /** 返回触发本批工具调用的那一步请求（正常流程直接复用缓存，审批恢复时按需重建） */
+    suspend fun stepRequest(): StepRequest = stepRequestProvider()
+
+    companion object Key : CoroutineContext.Key<ToolExecutionContext>
+}
 
 sealed interface AgentEvent {
     /** 本轮助手消息的最新内容，整次运行 id 不变 */

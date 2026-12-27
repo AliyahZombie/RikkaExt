@@ -61,7 +61,21 @@ class SettingsFieldsTest {
         assertEquals("00000000-0000-0000-0000-000000000001", stored["chat_model"])
         assertEquals("LOW", stored["fast_model_reasoning_level"])
         assertEquals("""[{"id":"00000000-0000-0000-0000-000000000007","name":"tag"}]""", stored["assistant_tags"])
-        assertEquals("""{"resultSize":3}""", stored["search_common"])
+        assertEquals(
+            """{"resultSize":3,"enableResultDistillation":true,"distillationThresholdChars":3000,"useFastModelForDistillation":false}""",
+            stored["search_common"],
+        )
+    }
+
+    @Test
+    fun `legacy search_common json reads with distillation defaults`() {
+        val preferences = mutablePreferencesOf(SettingsStore.SEARCH_COMMON to """{"resultSize":3}""")
+
+        val loaded = preferences.toSettings().searchCommonOptions
+        assertEquals(3, loaded.resultSize)
+        assertEquals(true, loaded.enableResultDistillation)
+        assertEquals(SearchCommonOptions.DEFAULT_DISTILLATION_THRESHOLD_CHARS, loaded.distillationThresholdChars)
+        assertEquals(false, loaded.useFastModelForDistillation)
     }
 
     @Test

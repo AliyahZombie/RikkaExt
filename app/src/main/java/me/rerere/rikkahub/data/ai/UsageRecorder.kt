@@ -23,6 +23,7 @@ private const val TAG = "UsageRecorder"
 enum class UsageSource {
     CHAT,
     COMPRESSION,
+    SEARCH_DISTILL,
     TITLE,
     SUGGESTION,
     TRANSLATION,

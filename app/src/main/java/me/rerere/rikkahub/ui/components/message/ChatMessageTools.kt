@@ -46,7 +46,9 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import me.rerere.ai.ui.ToolApprovalState
+import me.rerere.ai.ui.ToolDisplayMetadata
 import me.rerere.ai.ui.UIMessagePart
+import me.rerere.ai.ui.metadataAs
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.BubbleChatQuestion
 import me.rerere.hugeicons.stroke.Cancel01
@@ -157,6 +159,13 @@ fun ChainOfThoughtScope.ChatMessageToolStep(
     }
 
     val renderer = remember(tool.toolName) { ToolUIRegistry.resolve(tool.toolName) }
+    val displayMetadataJson = remember(tool) {
+        if (tool.isExecuted) {
+            tool.output.firstNotNullOfOrNull { it.metadataAs<ToolDisplayMetadata>()?.payload }
+        } else {
+            null
+        }
+    }
     val outputJson = remember(tool) {
         if (tool.isExecuted) {
             runCatching {
@@ -168,13 +177,14 @@ fun ChainOfThoughtScope.ChatMessageToolStep(
             null
         }
     }
-    // 输出不是 JSON (例如超长被截断后只剩文本预览) 时, 定制渲染器读不到任何字段, 详情改用默认渲染展示原文
-    val outputUnparsable = tool.isExecuted && outputJson == null
+    val structuredContent = displayMetadataJson ?: outputJson
+    // 输出不是 JSON 且无展示元数据时 (例如超长被截断后只剩文本预览), 详情改用默认渲染展示原文
+    val outputUnparsable = tool.isExecuted && structuredContent == null
     val context = remember(tool, loading, assistant) {
         ToolUIContext(
             tool = tool,
             arguments = tool.inputAsJson(),
-            content = if (tool.isExecuted) outputJson ?: JsonObject(emptyMap()) else null,
+            content = if (tool.isExecuted) structuredContent ?: JsonObject(emptyMap()) else null,
             loading = loading,
             assistant = assistant,
         )

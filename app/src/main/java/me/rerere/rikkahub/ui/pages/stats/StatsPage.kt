@@ -720,6 +720,7 @@ private fun sourceLabel(source: SourceUsage): String {
         when (usageSource) {
             UsageSource.CHAT -> R.string.stats_page_source_chat
             UsageSource.COMPRESSION -> R.string.stats_page_source_compression
+            UsageSource.SEARCH_DISTILL -> R.string.stats_page_source_search_distill
             UsageSource.TITLE -> R.string.stats_page_source_title
             UsageSource.SUGGESTION -> R.string.stats_page_source_suggestion
             UsageSource.TRANSLATION -> R.string.stats_page_source_translation
