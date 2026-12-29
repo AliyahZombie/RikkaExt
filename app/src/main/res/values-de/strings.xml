@@ -1869,7 +1869,7 @@
   <string name="workspace_detail_storage_pick_failed">Der Pfad dieses Ordners konnte nicht ermittelt werden. Gib ihn manuell ein.</string>
   <string name="workspace_detail_storage_path_not_absolute">Der Pfad muss absolut sein.</string>
   <string name="workspace_detail_storage_path_outside">Nur Ordner unter /storage können eingebunden werden, zum Beispiel %1$s</string>
-  <string name="workspace_detail_storage_path_unavailable">Der Ordner existiert nicht oder der Zugriff auf alle Dateien wurde nicht gewährt</string>
+  <string name="workspace_detail_storage_path_unavailable">Der Ordner existiert nicht oder die App kann nicht darauf zugreifen</string>
   <string name="workspace_terminal_mounts_unavailable">Eingebundene Ordner sind nicht verfügbar: %1$s. Behebe das Problem oder entferne sie in den Einstellungen des Arbeitsbereichs.</string>
   <string name="workspace_terminal_start_failed">Terminal konnte nicht gestartet werden</string>
   <string name="backup_page_import_from_deepseek">Aus DeepSeek importieren</string>
@@ -2044,4 +2044,11 @@
   <string name="workspace_sandbox_public_access">Öffentlicher Portzugriff</string>
   <string name="workspace_sandbox_public_access_desc">Ermöglicht der KI, dir Links zu Webseiten zu geben, die in der Sandbox laufen. Jeder mit dem Link kann sie öffnen. Der Link funktioniert nicht mehr, wenn die Sandbox pausiert wird</string>
   <string name="workspace_sandbox_locked">Setze die Sandbox auf der Detailseite zurück, um Dienst, Vorlage, Pausierverhalten oder öffentlichen Zugriff zu ändern</string>
+  <string name="workspace_detail_mount_sdcard">Gemeinsamen Speicher unter /sdcard einbinden</string>
+  <string name="workspace_detail_mount_sdcard_desc">KI und Skripte können Dateien auf deinem Gerät lesen und ändern. Änderungen gelten ab dem nächsten Befehl oder in einem neuen Terminal.</string>
+  <string name="workspace_detail_android_bridge">Android-Befehlsbrücke</string>
+  <string name="workspace_detail_android_bridge_desc">KI und Skripte können über den Befehl android mit den App-Berechtigungen auf deinem Gerät arbeiten und über su Root-Rechte anfordern. Änderungen gelten ab dem nächsten Befehl oder in einem neuen Terminal.</string>
+  <string name="workspace_detail_storage_legacy_permission">Speicherzugriff erforderlich</string>
+  <string name="workspace_detail_storage_legacy_permission_desc">Tippe hier, damit die App Dateien im gemeinsamen Speicher lesen und ändern kann.</string>
+  <string name="workspace_detail_storage_scoped">Android 10 beschränkt /sdcard auf den App-Ordner %1$s. Bei der Deinstallation der App werden die Dateien in diesem Ordner gelöscht.</string>
 </resources>

@@ -1,5 +1,6 @@
 package me.rerere.rikkahub.data.db.entity
 
+import android.content.Context
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
@@ -7,12 +8,13 @@ import androidx.room.PrimaryKey
 import me.rerere.rikkahub.data.model.SandboxWorkspaceSettings
 import me.rerere.rikkahub.data.model.SshWorkspaceSettings
 import me.rerere.rikkahub.data.model.WorkspaceStorageMount
-import me.rerere.rikkahub.data.model.sharedStorageRoot
+import me.rerere.rikkahub.data.model.workspaceSdcardDirectory
 import me.rerere.rikkahub.utils.JsonInstant
 import me.rerere.workspace.Workspace
 import me.rerere.workspace.WorkspaceBindMount
 import me.rerere.workspace.WorkspaceCapabilities
 import me.rerere.workspace.WorkspaceManager
+import me.rerere.workspace.WorkspaceMountUnavailableException
 import me.rerere.workspace.WorkspaceShellStatus
 import me.rerere.workspace.WorkspaceType
 import me.rerere.workspace.sandbox.SandboxWorkspaceBackend
@@ -94,12 +96,14 @@ data class WorkspaceEntity(
     }.getOrDefault(emptyList())
 
     /** 叠加在全局挂载表之后的工作区自有挂载; 共享存储目录在 Rootfs 内挂到同一路径 */
-    fun extraBindMounts(): List<WorkspaceBindMount> =
+    fun extraBindMounts(context: Context): List<WorkspaceBindMount> =
         if (!capabilities().rootfs) {
             emptyList()
         } else {
             val sdcard = if (mountSdcard) {
-                listOf(WorkspaceBindMount(File(sharedStorageRoot()), "/sdcard"))
+                val source = context.workspaceSdcardDirectory()
+                    ?: throw WorkspaceMountUnavailableException(listOf("/sdcard"))
+                listOf(WorkspaceBindMount(source, "/sdcard"))
             } else {
                 emptyList()
             }

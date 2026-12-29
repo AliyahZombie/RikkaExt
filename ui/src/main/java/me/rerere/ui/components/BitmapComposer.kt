@@ -1,9 +1,11 @@
 package me.rerere.ui.components
 
 import android.app.Activity
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.os.Handler
 import android.os.Looper
+import android.util.DisplayMetrics
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -11,6 +13,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -20,6 +24,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import kotlin.math.roundToInt
 
 private val MAX_HEIGHT = 10000.dp
@@ -41,7 +46,7 @@ class BitmapComposer(private val mainScope: CoroutineScope) {
      * a width or height value for better results.
      * @param height Optional height of the bitmap in device-independent pixels. Try to provide
      * a width or height value for better results.
-     * @param screenDensity screen density to interpret the width and height.
+     * @param screenDensity target density used to measure, lay out, and render the bitmap content.
      * @param content An arbitrary composable content to render.
      * @return A Bitmap representing the rendered Composable content.
      */
@@ -53,9 +58,30 @@ class BitmapComposer(private val mainScope: CoroutineScope) {
         content: @Composable () -> Unit
     ): Bitmap = suspendCancellableCoroutine { continuation ->
         mainScope.launch {
-            // Step 1: Interpret the pixels while taking into account the screen density
+            if (!continuation.isActive) return@launch
+
+            // Step 1: Interpret the pixels while taking into account the target density
             val contentWidthInPixels = (screenDensity.density * (width ?: MAX_WIDTH).value).roundToInt()
             val contentHeightInPixels = (screenDensity.density * (height ?: MAX_HEIGHT).value).roundToInt()
+
+            // 低 DPI 设备（如方形手表）上按目标密度提供 LocalResources，让位图资源也加载高分桶；
+            // 保持 LocalContext 为 Activity，避免内部组件依赖 ActivityResultRegistryOwner 等宿主能力时崩溃。
+            val targetDensityDpi = (screenDensity.density * DisplayMetrics.DENSITY_DEFAULT)
+                .roundToInt()
+                .coerceAtLeast(DisplayMetrics.DENSITY_LOW)
+            val currentConfig = activity.resources.configuration
+            val exportResources = if (
+                targetDensityDpi != currentConfig.densityDpi ||
+                screenDensity.fontScale != currentConfig.fontScale
+            ) {
+                val exportConfig = Configuration(currentConfig).apply {
+                    densityDpi = targetDensityDpi
+                    fontScale = screenDensity.fontScale
+                }
+                activity.createConfigurationContext(exportConfig).resources
+            } else {
+                activity.resources
+            }
 
             // Step 2: Create a container to hold the ComposeView temporarily
             val composeViewContainer = FrameLayout(activity).apply {
@@ -67,7 +93,11 @@ class BitmapComposer(private val mainScope: CoroutineScope) {
             val composeView = ComposeView(activity).apply {
                 setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
                 setContent {
-                    CompositionLocalProvider(LocalExportContext provides true) {
+                    CompositionLocalProvider(
+                        LocalExportContext provides true,
+                        LocalDensity provides screenDensity,
+                        LocalResources provides exportResources,
+                    ) {
                         content()
                     }
                 }
@@ -97,7 +127,10 @@ class BitmapComposer(private val mainScope: CoroutineScope) {
             }
 
             // Step 5: Wait for the ComposeView to be drawn and capture the bitmap
-            Handler(Looper.getMainLooper()).post {
+            val handler = Handler(Looper.getMainLooper())
+            var captureRunnable: Runnable? = null
+            val initialLayoutRunnable = Runnable {
+                if (!continuation.isActive) return@Runnable
                 // ask for the container view to measure itself
                 composeViewContainer.measure(
                     View.MeasureSpec.makeMeasureSpec(
@@ -114,31 +147,51 @@ class BitmapComposer(private val mainScope: CoroutineScope) {
                 composeViewContainer.layout(0, 0, contentWidthInPixels, contentHeightInPixels)
 
                 // Wait for async components to complete rendering before capturing bitmap
-                Handler(Looper.getMainLooper()).postDelayed({
-                    // Re-measure after async components have loaded to get proper height
-                    composeViewContainer.measure(
-                        View.MeasureSpec.makeMeasureSpec(
-                            contentWidthInPixels,
-                            widthMeasureSpecs
-                        ),
-                        View.MeasureSpec.makeMeasureSpec(
-                            contentHeightInPixels,
-                            heightMeasureSpecs
+                val capture = Runnable {
+                    if (!continuation.isActive) return@Runnable
+                    try {
+                        // Re-measure after async components have loaded to get proper height
+                        composeViewContainer.measure(
+                            View.MeasureSpec.makeMeasureSpec(
+                                contentWidthInPixels,
+                                widthMeasureSpecs
+                            ),
+                            View.MeasureSpec.makeMeasureSpec(
+                                contentHeightInPixels,
+                                heightMeasureSpecs
+                            )
                         )
-                    )
 
-                    // Re-layout with the actual measured dimensions
-                    val actualWidth = composeViewContainer.measuredWidth
-                    val actualHeight = composeViewContainer.measuredHeight
-                    composeViewContainer.layout(0, 0, actualWidth, actualHeight)
+                        // Re-layout with the actual measured dimensions
+                        val actualWidth = composeViewContainer.measuredWidth
+                        val actualHeight = composeViewContainer.measuredHeight
+                        composeViewContainer.layout(0, 0, actualWidth, actualHeight)
 
-                    val bitmap = composeView.drawToBitmap() // layout finished, draw to bitmap
-                    continuation.resume(bitmap) // notify the caller with the bitmap
-
-                    // Step 6: Clean up - remove the container
-                    decorView.removeView(composeViewContainer)
-                }, 100) // delay to allow ComposeView to finish rendering
+                        val bitmap = composeView.drawToBitmap() // layout finished, draw to bitmap
+                        if (continuation.isActive) {
+                            continuation.resume(bitmap) // notify the caller with the bitmap
+                        } else {
+                            bitmap.recycle()
+                        }
+                    } catch (t: Throwable) {
+                        if (continuation.isActive) {
+                            continuation.resumeWithException(t)
+                        }
+                    } finally {
+                        // Step 6: Clean up - remove the container
+                        decorView.removeView(composeViewContainer)
+                    }
+                }
+                captureRunnable = capture
+                handler.postDelayed(capture, 100) // delay to allow ComposeView to finish rendering
             }
+
+            continuation.invokeOnCancellation {
+                handler.removeCallbacks(initialLayoutRunnable)
+                captureRunnable?.let(handler::removeCallbacks)
+                handler.post { decorView.removeView(composeViewContainer) }
+            }
+            handler.post(initialLayoutRunnable)
         }
     }
 }

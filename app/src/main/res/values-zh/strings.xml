@@ -1880,7 +1880,7 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="workspace_detail_storage_pick_failed">无法解析该文件夹的路径。请手动输入。</string>
   <string name="workspace_detail_storage_path_not_absolute">路径必须是绝对路径</string>
   <string name="workspace_detail_storage_path_outside">只能挂载 /storage 下的文件夹，例如 %1$s</string>
-  <string name="workspace_detail_storage_path_unavailable">该文件夹不存在，或未授予所有文件访问权限</string>
+  <string name="workspace_detail_storage_path_unavailable">文件夹不存在或应用无权访问</string>
   <string name="workspace_terminal_mounts_unavailable">已挂载的文件夹不可用：%1$s。请在工作区设置中修复或移除它们。</string>
   <string name="workspace_terminal_start_failed">无法启动终端</string>
   <string name="backup_page_import_from_deepseek">从 DeepSeek 导入</string>
@@ -2059,4 +2059,11 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="workspace_sandbox_public_access">允许公网访问端口</string>
   <string name="workspace_sandbox_public_access_desc">AI 可以给出沙箱内网页的链接。知道链接的人都能打开，沙箱暂停后链接失效</string>
   <string name="workspace_sandbox_locked">如需更换服务商、模板、暂停方式或公网访问，请先在详情页重置沙箱</string>
+  <string name="workspace_detail_mount_sdcard">将共享存储挂载到 /sdcard</string>
+  <string name="workspace_detail_mount_sdcard_desc">AI 和脚本可读写设备上的真实文件。更改在下次执行命令或新建终端时生效。</string>
+  <string name="workspace_detail_android_bridge">Android 命令行桥</string>
+  <string name="workspace_detail_android_bridge_desc">AI 和脚本可通过 android 命令以应用权限操作真机，也可通过 su 请求 Root 权限。更改在下次执行命令或新建终端时生效。</string>
+  <string name="workspace_detail_storage_legacy_permission">需要存储权限</string>
+  <string name="workspace_detail_storage_legacy_permission_desc">点击授权，允许应用读写共享存储中的文件。</string>
+  <string name="workspace_detail_storage_scoped">受 Android 10 分区存储限制，/sdcard 仅映射到应用目录 %1$s。卸载应用会删除此目录中的文件。</string>
 </resources>

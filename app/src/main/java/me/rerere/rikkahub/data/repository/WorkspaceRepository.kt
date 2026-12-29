@@ -1,5 +1,6 @@
 package me.rerere.rikkahub.data.repository
 
+import android.content.Context
 import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -22,6 +23,7 @@ import me.rerere.rikkahub.data.model.SshJumpHostSettings
 import me.rerere.rikkahub.data.model.SshWorkspaceDraft
 import me.rerere.rikkahub.data.model.SshWorkspaceSettings
 import me.rerere.rikkahub.data.model.WorkspaceStorageMount
+import me.rerere.rikkahub.data.model.isAccessibleMountDirectory
 import me.rerere.rikkahub.data.model.normalizeStorageMountPath
 import me.rerere.rikkahub.data.model.withoutWorkspace
 import me.rerere.rikkahub.utils.JsonInstant
@@ -34,6 +36,7 @@ import me.rerere.workspace.WorkspaceCommandResult
 import me.rerere.workspace.WorkspaceFileEntry
 import me.rerere.workspace.WorkspaceLayout
 import me.rerere.workspace.WorkspaceManager
+import me.rerere.workspace.WorkspaceMountUnavailableException
 import me.rerere.workspace.WorkspaceShellStatus
 import me.rerere.workspace.WorkspaceStorageArea
 import me.rerere.workspace.WorkspaceType
@@ -63,6 +66,7 @@ class WorkspaceRepository(
     private val settingsStore: SettingsStore,
     private val sshPool: SshConnectionPool,
     private val sandboxSessions: SandboxSessions,
+    private val context: Context,
 ) {
     fun listFlow(): Flow<List<WorkspaceEntity>> = dao.listFlow()
 
@@ -249,8 +253,8 @@ class WorkspaceRepository(
             .distinctBy { it.path }
         withContext(Dispatchers.IO) {
             normalized.filterNot { it.path in savedPaths }.forEach { mount ->
-                require(File(mount.path).isDirectory) {
-                    "Folder does not exist, or all files access is not granted: ${mount.path}"
+                require(isAccessibleMountDirectory(mount.path)) {
+                    "Folder does not exist or is inaccessible: ${mount.path}"
                 }
             }
         }
@@ -304,7 +308,12 @@ class WorkspaceRepository(
             workspace.isSandbox() ->
                 workspace.sandboxSettings()?.let { SandboxWorkspaceBackend.layoutOf(it.workspaceDir) }
 
-            else -> manager.layout(workspace.extraBindMounts())
+            else -> try {
+                manager.layout(workspace.extraBindMounts(context))
+            } catch (_: WorkspaceMountUnavailableException) {
+                // 外部存储暂不可用时不向模型提供这个工作区，避免影响其他工作区。
+                null
+            }
         }
     }
 
@@ -506,7 +515,7 @@ class WorkspaceRepository(
             else -> manager.backend(
                 workspace.root,
                 workspace.shellCompatibilityMode,
-                workspace.extraBindMounts(),
+                workspace.extraBindMounts(context),
                 androidBridge = workspace.androidBridge,
             )
         }

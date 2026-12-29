@@ -550,9 +550,9 @@ private fun WorkspaceBasicPage(
                         onCheckedChange = onAndroidBridgeChange,
                         enabled = workspace != null,
                         leadingContent = { CardGroupIcon(HugeIcons.Bash) },
-                        headlineContent = { Text("挂载 Android 命令行桥") },
+                        headlineContent = { Text(stringResource(R.string.workspace_detail_android_bridge)) },
                         supportingContent = {
-                            Text("允许 AI 和脚本通过 android 命令以应用权限操作真机，可调用 su 请求 Root。下次执行命令或新建终端时生效。")
+                            Text(stringResource(R.string.workspace_detail_android_bridge_desc))
                         },
                     )
                     switchItem(

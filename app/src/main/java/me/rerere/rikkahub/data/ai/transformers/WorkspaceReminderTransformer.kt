@@ -12,6 +12,7 @@ import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.ai.tools.BoundWorkspace
 import me.rerere.rikkahub.data.ai.tools.readyWorkspacesOf
 import me.rerere.rikkahub.data.model.SandboxWorkspaceSettings
+import me.rerere.rikkahub.data.model.usesScopedWorkspaceStorage
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
 import me.rerere.workspace.WorkspaceManager
 import java.io.ByteArrayOutputStream
@@ -278,9 +279,12 @@ private fun buildWorkspacePrompt(
     }
     if (workspace.entity.mountSdcard || storageMounts.isNotEmpty()) {
         appendLine(
-            "- The user mounted these directories from the phone's shared storage, so files there are the user's real files (also visible to other apps). Be careful when modifying or deleting anything there:"
+            "- The user mounted these directories from the phone's shared storage, so files there are the user's real files. Be careful when modifying or deleting anything there:"
         )
-        if (workspace.entity.mountSdcard) appendLine("  - `/sdcard` (primary shared storage)")
+        if (workspace.entity.mountSdcard) {
+            val scope = if (usesScopedWorkspaceStorage()) "app-specific external files only" else "primary shared storage"
+            appendLine("  - `/sdcard` ($scope)")
+        }
         storageMounts.forEach { mount ->
             appendLine("  - `${mount.path}`")
         }

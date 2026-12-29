@@ -503,6 +503,15 @@ private fun buildMarkdownExport(
     }
 }
 
+// 固定逻辑宽度与渲染密度（540.dp * 3 = 1620px），让手表等低 DPI 小屏设备也能导出与手机一致的高清截图
+private val EXPORT_IMAGE_WIDTH = 540.dp
+private const val EXPORT_IMAGE_DENSITY = 3f
+
+internal fun exportImageDensity(screenDensity: Density): Density = Density(
+    density = EXPORT_IMAGE_DENSITY,
+    fontScale = screenDensity.fontScale.coerceAtLeast(1f),
+)
+
 private suspend fun writeImageExport(
     context: Context,
     scope: CoroutineScope,
@@ -514,11 +523,12 @@ private suspend fun writeImageExport(
 ): File {
     val composer = BitmapComposer(scope)
     val activity = context.getActivity() ?: error("Failed to get activity")
+    val exportDensity = exportImageDensity(density)
 
     val bitmap = composer.composableToBitmap(
         activity = activity,
-        width = 540.dp,
-        screenDensity = density,
+        width = EXPORT_IMAGE_WIDTH,
+        screenDensity = exportDensity,
         content = {
             CompositionLocalProvider(LocalSettings provides settings) {
                 ExportedChatImage(
@@ -563,7 +573,7 @@ private fun ExportedChatImage(
             LocalToaster provides toasterState
         ) {
             Surface(
-                modifier = Modifier.width(540.dp) // like 1080p but with density independence
+                modifier = Modifier.width(EXPORT_IMAGE_WIDTH)
             ) {
                 Column(
                     modifier = Modifier
@@ -661,7 +671,7 @@ private fun ExportedChatMessage(
     val messageContent: @Composable () -> Unit = {
         Column(
             modifier = Modifier
-                .widthIn(max = (540 * 0.9).dp)
+                .widthIn(max = EXPORT_IMAGE_WIDTH * 0.9f)
                 .fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             horizontalAlignment = if (message.role == MessageRole.USER) Alignment.End else Alignment.Start

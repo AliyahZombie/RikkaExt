@@ -1,16 +1,18 @@
 package me.rerere.rikkahub.ui.pages.extensions.workspace
 
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -45,16 +48,32 @@ import me.rerere.hugeicons.stroke.Alert02
 import me.rerere.hugeicons.stroke.FolderAdd
 import me.rerere.hugeicons.stroke.FolderLinks
 import me.rerere.hugeicons.stroke.FolderOpen
-import androidx.compose.ui.res.stringResource
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.db.entity.WorkspaceEntity
 import me.rerere.rikkahub.data.model.InvalidStorageMountPathException
 import me.rerere.rikkahub.data.model.WorkspaceStorageMount
+import me.rerere.rikkahub.data.model.isAccessibleMountDirectory
 import me.rerere.rikkahub.data.model.normalizeStorageMountPath
 import me.rerere.rikkahub.data.model.sharedStorageRoot
+import me.rerere.rikkahub.data.model.usesScopedWorkspaceStorage
+import me.rerere.rikkahub.data.model.workspaceSdcardDirectory
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.CardGroupIcon
-import java.io.File
+import me.rerere.rikkahub.ui.components.ui.switchItem
+import me.rerere.rikkahub.utils.getActivity
+
+private enum class StorageAction { ENABLE_SDCARD, ADD_FOLDER, GRANT_ONLY }
+
+private val legacyPermissions = arrayOf(
+    Manifest.permission.READ_EXTERNAL_STORAGE,
+    Manifest.permission.WRITE_EXTERNAL_STORAGE,
+)
+
+private fun Context.hasMountAccess(): Boolean = when {
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> Environment.isExternalStorageManager()
+    usesScopedWorkspaceStorage() -> true
+    else -> legacyPermissions.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+}
 
 @Composable
 internal fun WorkspaceStorageMountCard(
@@ -62,17 +81,61 @@ internal fun WorkspaceStorageMountCard(
     onMountSdcardChange: (Boolean) -> Unit,
     onMountsChange: (List<WorkspaceStorageMount>) -> Unit,
 ) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
     val context = LocalContext.current
     val mounts = workspace?.storageMountList().orEmpty()
-    // 从系统设置授权回来时刷新
-    var hasPermission by remember { mutableStateOf(Environment.isExternalStorageManager()) }
+    val scoped = usesScopedWorkspaceStorage()
+    val allFiles = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+    var hasPermission by remember { mutableStateOf(context.hasMountAccess()) }
+    var scopedDir by remember { mutableStateOf(if (scoped) context.workspaceSdcardDirectory() else null) }
+    var pending by rememberSaveable(workspace?.id) { mutableStateOf<StorageAction?>(null) }
+    var openSettings by rememberSaveable { mutableStateOf(false) }
+    // null: 不显示; -1: 新增; 其余: 编辑对应下标
+    var editingIndex by rememberSaveable(workspace?.id) { mutableStateOf<Int?>(null) }
+
     LifecycleResumeEffect(Unit) {
-        hasPermission = Environment.isExternalStorageManager()
+        hasPermission = context.hasMountAccess()
+        if (scoped) scopedDir = context.workspaceSdcardDirectory()
         onPauseOrDispose { }
     }
-    // null: 不显示; -1: 新增; 其余: 编辑对应下标
-    var editingIndex by rememberSaveable { mutableStateOf<Int?>(null) }
+
+    fun perform(action: StorageAction) {
+        when (action) {
+            StorageAction.ENABLE_SDCARD -> onMountSdcardChange(true)
+            StorageAction.ADD_FOLDER -> editingIndex = -1
+            StorageAction.GRANT_ONLY -> Unit
+        }
+    }
+
+    fun finishRequest() {
+        val action = pending
+        pending = null
+        hasPermission = context.hasMountAccess()
+        if (hasPermission && action != null && workspace != null) perform(action)
+    }
+
+    val settings = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        finishRequest()
+    }
+    val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        finishRequest()
+        openSettings = !hasPermission && legacyPermissions.any {
+            context.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED &&
+                context.getActivity()?.shouldShowRequestPermissionRationale(it) == false
+        }
+    }
+
+    fun requestAccess(action: StorageAction) {
+        if (context.hasMountAccess()) {
+            perform(action)
+            return
+        }
+        pending = action
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R || openSettings) {
+            if (!settings.openStorageSettings(context)) pending = null
+        } else {
+            permissions.launch(legacyPermissions)
+        }
+    }
 
     CardGroup(
         title = {
@@ -86,38 +149,46 @@ internal fun WorkspaceStorageMountCard(
             }
         },
     ) {
-        item(
-            onClick = if (workspace != null) {
-                {
-                    val enabled = workspace.mountSdcard.not()
-                    onMountSdcardChange(enabled)
-                    if (enabled && !hasPermission) context.openAllFilesAccessSettings()
-                }
-            } else {
-                null
+        switchItem(
+            checked = workspace?.mountSdcard == true,
+            enabled = workspace != null && (!scoped || scopedDir != null || workspace.mountSdcard),
+            onCheckedChange = { enabled ->
+                if (enabled) requestAccess(StorageAction.ENABLE_SDCARD) else onMountSdcardChange(false)
             },
             leadingContent = { CardGroupIcon(HugeIcons.FolderLinks) },
-            headlineContent = { Text("挂载真机 /sdcard") },
+            headlineContent = { Text(stringResource(R.string.workspace_detail_mount_sdcard)) },
             supportingContent = {
                 Text(
-                    if (workspace?.mountSdcard == true) {
-                        "已挂载。点击关闭。下次执行命令或新建终端时生效。"
-                    } else {
-                        "将手机共享存储映射到 /sdcard，AI 和脚本可读写真实文件。"
+                    when {
+                        !scoped -> stringResource(R.string.workspace_detail_mount_sdcard_desc)
+                        scopedDir == null -> stringResource(R.string.workspace_detail_storage_path_unavailable)
+                        else -> stringResource(R.string.workspace_detail_storage_scoped, scopedDir?.absolutePath.orEmpty())
                     }
                 )
-            },
-            trailingContent = {
-                Switch(checked = workspace?.mountSdcard == true, onCheckedChange = null)
             },
         )
         if (!hasPermission) {
             item(
-                onClick = { context.openAllFilesAccessSettings() },
+                onClick = { requestAccess(StorageAction.GRANT_ONLY) },
                 leadingContent = { CardGroupIcon(HugeIcons.Alert02) },
-                headlineContent = { Text(stringResource(R.string.workspace_detail_storage_permission_missing)) },
+                headlineContent = {
+                    Text(
+                        stringResource(
+                            if (allFiles) R.string.workspace_detail_storage_permission_missing
+                            else R.string.workspace_detail_storage_legacy_permission
+                        )
+                    )
+                },
                 supportingContent = {
-                    Text(stringResource(R.string.workspace_detail_storage_permission_missing_desc))
+                    Text(
+                        stringResource(
+                            when {
+                                allFiles -> R.string.workspace_detail_storage_permission_missing_desc
+                                openSettings -> R.string.permission_go_to_settings
+                                else -> R.string.workspace_detail_storage_legacy_permission_desc
+                            }
+                        )
+                    )
                 },
             )
         }
@@ -148,7 +219,7 @@ internal fun WorkspaceStorageMountCard(
         }
         item(
             onClick = if (workspace != null) {
-                { editingIndex = -1 }
+                { requestAccess(StorageAction.ADD_FOLDER) }
             } else {
                 null
             },
@@ -161,6 +232,7 @@ internal fun WorkspaceStorageMountCard(
         val editing = mounts.getOrNull(index)
         StorageMountDialog(
             initial = editing,
+            defaultPath = scopedDir?.absolutePath ?: sharedStorageRoot(),
             onDismiss = { editingIndex = null },
             onConfirm = { mount ->
                 onMountsChange(
@@ -181,23 +253,24 @@ internal fun WorkspaceStorageMountCard(
 @Composable
 private fun StorageMountDialog(
     initial: WorkspaceStorageMount?,
+    defaultPath: String,
     onDismiss: () -> Unit,
     onConfirm: (WorkspaceStorageMount) -> Unit,
     onDelete: (() -> Unit)?,
 ) {
-    var path by rememberSaveable { mutableStateOf(initial?.path ?: "${sharedStorageRoot()}/") }
+    var path by rememberSaveable { mutableStateOf(initial?.path ?: "$defaultPath/") }
     var writable by rememberSaveable { mutableStateOf(initial?.writable ?: false) }
     // 选择器返回的目录无法换算成路径 / 保存时目录不可访问; 改动路径后清除
     var pickFailed by rememberSaveable { mutableStateOf(false) }
     var unavailable by rememberSaveable { mutableStateOf(false) }
-    val normalizedPath = runCatching { normalizeStorageMountPath(path) }
+    val normalizedPath = runCatching { normalizeStorageMountPath(path, defaultPath) }
     val pathError = when ((normalizedPath.exceptionOrNull() as? InvalidStorageMountPathException)?.reason) {
         null -> null
         InvalidStorageMountPathException.Reason.NOT_ABSOLUTE ->
             stringResource(R.string.workspace_detail_storage_path_not_absolute)
 
         InvalidStorageMountPathException.Reason.OUTSIDE_STORAGE ->
-            stringResource(R.string.workspace_detail_storage_path_outside, "${sharedStorageRoot()}/Documents")
+            stringResource(R.string.workspace_detail_storage_path_outside, "$defaultPath/Documents")
     }
     val errorText = when {
         pickFailed -> stringResource(R.string.workspace_detail_storage_pick_failed)
@@ -274,7 +347,7 @@ private fun StorageMountDialog(
                 onClick = {
                     val target = normalizedPath.getOrNull() ?: return@TextButton
                     // 新路径要能访问, 否则 PRoot 会跳过挂载; 原有路径不再校验, 失效时仍能改开关
-                    if (target != initial?.path && !File(target).isDirectory) {
+                    if (target != initial?.path && !isAccessibleMountDirectory(target)) {
                         unavailable = true
                     } else {
                         onConfirm(WorkspaceStorageMount(path = target, writable = writable))
@@ -319,16 +392,25 @@ private fun Uri.toStoragePath(): String? {
     return if (relative.isEmpty()) base else "$base/$relative"
 }
 
-@RequiresApi(Build.VERSION_CODES.R)
-private fun Context.openAllFilesAccessSettings() {
-    val appIntent = Intent(
-        Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-        Uri.fromParts("package", packageName, null),
-    )
-    try {
-        startActivity(appIntent)
-    } catch (_: ActivityNotFoundException) {
-        // 部分定制系统没有单个应用的授权页, 退回到总列表
-        runCatching { startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }
+private fun ActivityResultLauncher<Intent>.openStorageSettings(context: Context): Boolean {
+    val packageUri = Uri.fromParts("package", context.packageName, null)
+    val intents = buildList {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            add(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, packageUri))
+            add(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+        } else {
+            add(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri))
+        }
     }
+    for (intent in intents) {
+        try {
+            launch(intent)
+            return true
+        } catch (_: ActivityNotFoundException) {
+            // 部分定制系统没有单个应用的授权页，尝试总列表。
+        } catch (_: SecurityException) {
+            // 部分设备不允许第三方应用直接打开授权页。
+        }
+    }
+    return false
 }

@@ -1871,7 +1871,7 @@ mDNSアドレス: .localホスト名を使用し、IPを知らなくても同じ
   <string name="workspace_detail_storage_pick_failed">このフォルダのパスを解決できませんでした。手動で入力してください。</string>
   <string name="workspace_detail_storage_path_not_absolute">パスは絶対パスである必要があります</string>
   <string name="workspace_detail_storage_path_outside">マウントできるのは /storage 配下のフォルダのみです（例: %1$s）</string>
-  <string name="workspace_detail_storage_path_unavailable">フォルダが存在しないか、すべてのファイルへのアクセスが許可されていません</string>
+  <string name="workspace_detail_storage_path_unavailable">フォルダが存在しないか、アプリからアクセスできません</string>
   <string name="workspace_terminal_mounts_unavailable">マウントされたフォルダーを利用できません: %1$s。ワークスペース設定で修正するか削除してください。</string>
   <string name="workspace_terminal_start_failed">ターミナルの起動に失敗しました</string>
   <string name="backup_page_import_from_deepseek">DeepSeekからインポート</string>
@@ -2046,4 +2046,11 @@ mDNSアドレス: .localホスト名を使用し、IPを知らなくても同じ
   <string name="workspace_sandbox_public_access">パブリックポートへのアクセス</string>
   <string name="workspace_sandbox_public_access_desc">AI がサンドボックス内で実行中の Web ページへのリンクを提示できるようにします。リンクを知っている人は誰でも開けます。サンドボックスが一時停止すると、リンクは機能しなくなります</string>
   <string name="workspace_sandbox_locked">サービス、テンプレート、一時停止の動作、パブリックアクセスを変更するには、詳細ページでサンドボックスをリセットしてください</string>
+  <string name="workspace_detail_mount_sdcard">共有ストレージを /sdcard にマウント</string>
+  <string name="workspace_detail_mount_sdcard_desc">AI とスクリプトが端末上の実際のファイルを読み書きできます。変更は次のコマンド実行時または新しいターミナルを開いたときに反映されます。</string>
+  <string name="workspace_detail_android_bridge">Android コマンドブリッジ</string>
+  <string name="workspace_detail_android_bridge_desc">AI とスクリプトが android コマンドを使ってアプリの権限で端末を操作し、su で root 権限を要求できます。変更は次のコマンド実行時または新しいターミナルを開いたときに反映されます。</string>
+  <string name="workspace_detail_storage_legacy_permission">ストレージへのアクセス権限が必要です</string>
+  <string name="workspace_detail_storage_legacy_permission_desc">タップして共有ストレージ内のファイルの読み書きを許可します。</string>
+  <string name="workspace_detail_storage_scoped">Android 10 の制限により、/sdcard はアプリ専用フォルダ %1$s のみを参照します。アプリをアンインストールすると、このフォルダ内のファイルも削除されます。</string>
 </resources>

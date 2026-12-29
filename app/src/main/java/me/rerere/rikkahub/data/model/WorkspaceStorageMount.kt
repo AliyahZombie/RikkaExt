@@ -1,15 +1,18 @@
 package me.rerere.rikkahub.data.model
 
 import android.annotation.SuppressLint
+import android.content.Context
+import android.os.Build
 import android.os.Environment
 import kotlinx.serialization.Serializable
+import java.io.File
 import java.nio.file.Paths
 
 /**
  * 挂载进本地工作区 Rootfs 的共享存储目录, 以 JSON 列表存在 workspaces.storage_mounts 列。
  *
  * 在 Rootfs 内挂到与宿主机相同的路径 (如 /storage/emulated/0/Documents), AI 和用户看到的路径一致。
- * 需要「所有文件访问权限」才能真正读写, 没有权限时目录照样挂载, 但里面是空的或报 Permission denied。
+ * PRoot 需要可直接访问的文件路径，系统文件选择器的 URI 授权不能代替存储权限。
  */
 @Serializable
 data class WorkspaceStorageMount(
@@ -25,6 +28,16 @@ data class WorkspaceStorageMount(
  */
 @Suppress("DEPRECATION")
 fun sharedStorageRoot(): String = Environment.getExternalStorageDirectory().absolutePath
+
+// Android 10 可能仍强制分区存储，此时只把应用自己的外部文件目录映射到 /sdcard。
+internal fun usesScopedWorkspaceStorage(): Boolean =
+    Build.VERSION.SDK_INT == Build.VERSION_CODES.Q && !Environment.isExternalStorageLegacy()
+
+internal fun Context.workspaceSdcardDirectory(): File? =
+    if (usesScopedWorkspaceStorage()) getExternalFilesDir(null) else File(sharedStorageRoot())
+
+internal fun isAccessibleMountDirectory(path: String): Boolean =
+    File(path).run { isDirectory && canRead() }
 
 private const val STORAGE_ROOT = "/storage"
 

@@ -1869,7 +1869,7 @@
   <string name="workspace_detail_storage_pick_failed">تعذّر تحديد مسار هذا المجلد. أدخله يدويًا.</string>
   <string name="workspace_detail_storage_path_not_absolute">يجب أن يكون المسار مطلقًا</string>
   <string name="workspace_detail_storage_path_outside">يمكن تركيب المجلدات الواقعة ضمن /storage فقط، على سبيل المثال %1$s</string>
-  <string name="workspace_detail_storage_path_unavailable">المجلد غير موجود، أو لم يُمنح الوصول إلى جميع الملفات</string>
+  <string name="workspace_detail_storage_path_unavailable">المجلد غير موجود أو لا يمكن للتطبيق الوصول إليه</string>
   <string name="workspace_terminal_mounts_unavailable">المجلدات المركّبة غير متاحة: %1$s. قم بإصلاحها أو إزالتها من إعدادات مساحة العمل.</string>
   <string name="workspace_terminal_start_failed">تعذّر بدء الطرفية</string>
   <string name="backup_page_import_from_deepseek">استيراد من DeepSeek</string>
@@ -2044,4 +2044,11 @@
   <string name="workspace_sandbox_public_access">الوصول العام إلى المنفذ</string>
   <string name="workspace_sandbox_public_access_desc">يتيح للذكاء الاصطناعي أن يمنحك روابط لصفحات ويب تعمل داخل بيئة العزل. يمكن لأي شخص لديه الرابط فتحها. يتوقف الرابط عن العمل عند إيقاف بيئة العزل مؤقتًا</string>
   <string name="workspace_sandbox_locked">أعد تعيين بيئة العزل في صفحة التفاصيل لتغيير الخدمة أو القالب أو سلوك الإيقاف المؤقت أو الوصول العام</string>
+  <string name="workspace_detail_mount_sdcard">تركيب وحدة التخزين المشتركة في ‎/sdcard</string>
+  <string name="workspace_detail_mount_sdcard_desc">يمكن للذكاء الاصطناعي والبرامج النصية قراءة الملفات على جهازك وتعديلها. تسري التغييرات عند تنفيذ الأمر التالي أو فتح نافذة طرفية جديدة.</string>
+  <string name="workspace_detail_android_bridge">جسر أوامر Android</string>
+  <string name="workspace_detail_android_bridge_desc">يمكن للذكاء الاصطناعي والبرامج النصية التحكم في جهازك بصلاحيات التطبيق عبر الأمر android وطلب صلاحيات الجذر عبر su. تسري التغييرات عند تنفيذ الأمر التالي أو فتح نافذة طرفية جديدة.</string>
+  <string name="workspace_detail_storage_legacy_permission">يلزم إذن الوصول إلى مساحة التخزين</string>
+  <string name="workspace_detail_storage_legacy_permission_desc">انقر للسماح للتطبيق بقراءة الملفات في مساحة التخزين المشتركة وتعديلها.</string>
+  <string name="workspace_detail_storage_scoped">يقيّد Android 10 المسار ‎/sdcard بمجلد التطبيق ‎%1$s فقط. تؤدي إزالة التطبيق إلى حذف ملفات هذا المجلد.</string>
 </resources>

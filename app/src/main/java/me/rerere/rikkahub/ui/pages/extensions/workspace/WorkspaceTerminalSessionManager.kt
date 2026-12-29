@@ -225,7 +225,7 @@ class WorkspaceTerminalSessionManager internal constructor(
             workspaceManager.terminalLaunch(
                 root = workspace.root,
                 shellCompatibilityMode = workspace.shellCompatibilityMode,
-                extraMounts = workspace.extraBindMounts(),
+                extraMounts = workspace.extraBindMounts(appContext),
                 androidBridge = workspace.androidBridge,
             )?.toTransport()
                 ?: error("Interactive terminal is not supported")

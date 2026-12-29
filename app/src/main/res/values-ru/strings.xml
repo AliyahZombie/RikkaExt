@@ -1871,7 +1871,7 @@
   <string name="workspace_detail_storage_pick_failed">Не удалось определить путь к этой папке. Введите его вручную.</string>
   <string name="workspace_detail_storage_path_not_absolute">Путь должен быть абсолютным</string>
   <string name="workspace_detail_storage_path_outside">Можно монтировать только папки в /storage, например %1$s</string>
-  <string name="workspace_detail_storage_path_unavailable">Папка не существует или не предоставлен доступ ко всем файлам</string>
+  <string name="workspace_detail_storage_path_unavailable">Папка не существует или недоступна приложению</string>
   <string name="workspace_terminal_mounts_unavailable">Смонтированные папки недоступны: %1$s. Исправьте или удалите их в настройках рабочей области.</string>
   <string name="workspace_terminal_start_failed">Не удалось запустить терминал</string>
   <string name="backup_page_import_from_deepseek">Импорт из DeepSeek</string>
@@ -2046,4 +2046,11 @@
   <string name="workspace_sandbox_public_access">Публичный доступ к портам</string>
   <string name="workspace_sandbox_public_access_desc">Позволяет ИИ давать вам ссылки на веб-страницы, работающие в песочнице. Любой, у кого есть ссылка, может её открыть. Ссылка перестаёт работать, когда песочница приостановлена</string>
   <string name="workspace_sandbox_locked">Сбросьте песочницу на странице сведений, чтобы изменить сервис, шаблон, поведение при приостановке или публичный доступ</string>
+  <string name="workspace_detail_mount_sdcard">Подключить общее хранилище к /sdcard</string>
+  <string name="workspace_detail_mount_sdcard_desc">ИИ и скрипты смогут читать и изменять файлы на устройстве. Изменения вступят в силу при выполнении следующей команды или открытии нового терминала.</string>
+  <string name="workspace_detail_android_bridge">Командный мост Android</string>
+  <string name="workspace_detail_android_bridge_desc">ИИ и скрипты смогут управлять устройством с правами приложения через команду android и запрашивать права root через su. Изменения вступят в силу при выполнении следующей команды или открытии нового терминала.</string>
+  <string name="workspace_detail_storage_legacy_permission">Требуется доступ к хранилищу</string>
+  <string name="workspace_detail_storage_legacy_permission_desc">Нажмите, чтобы разрешить приложению читать и изменять файлы в общем хранилище.</string>
+  <string name="workspace_detail_storage_scoped">В Android 10 путь /sdcard ограничен папкой приложения %1$s. При удалении приложения файлы в этой папке также удаляются.</string>
 </resources>

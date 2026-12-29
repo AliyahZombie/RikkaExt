@@ -1884,7 +1884,7 @@
   <string name="workspace_detail_storage_pick_failed">ไม่สามารถระบุพาธของโฟลเดอร์นี้ได้ โปรดป้อนด้วยตนเอง</string>
   <string name="workspace_detail_storage_path_not_absolute">พาธต้องเป็นแบบสัมบูรณ์</string>
   <string name="workspace_detail_storage_path_outside">สามารถเมานต์ได้เฉพาะโฟลเดอร์ภายใต้ /storage เช่น %1$s</string>
-  <string name="workspace_detail_storage_path_unavailable">โฟลเดอร์ไม่มีอยู่ หรือยังไม่ได้ให้สิทธิ์เข้าถึงไฟล์ทั้งหมด</string>
+  <string name="workspace_detail_storage_path_unavailable">ไม่มีโฟลเดอร์นี้หรือแอปไม่สามารถเข้าถึงได้</string>
   <string name="workspace_terminal_mounts_unavailable">โฟลเดอร์ที่เมานต์ไม่พร้อมใช้งาน: %1$s โปรดแก้ไขหรือลบออกในการตั้งค่าพื้นที่ทำงาน</string>
   <string name="workspace_terminal_start_failed">เริ่มเทอร์มินัลไม่สำเร็จ</string>
   <string name="quick_start_page_deepseek_get_key">รับ API Key</string>
@@ -2046,4 +2046,11 @@
   <string name="workspace_sandbox_public_access">การเข้าถึงพอร์ตสาธารณะ</string>
   <string name="workspace_sandbox_public_access_desc">ช่วยให้ AI ส่งลิงก์ไปยังหน้าเว็บที่ทำงานอยู่ในแซนด์บ็อกซ์ให้คุณได้ ใครก็ตามที่มีลิงก์สามารถเปิดได้ ลิงก์จะใช้งานไม่ได้เมื่อแซนด์บ็อกซ์ถูกหยุดชั่วคราว</string>
   <string name="workspace_sandbox_locked">รีเซ็ตแซนด์บ็อกซ์ในหน้ารายละเอียดเพื่อเปลี่ยนบริการ เทมเพลต พฤติกรรมการหยุดชั่วคราว หรือการเข้าถึงสาธารณะ</string>
+  <string name="workspace_detail_mount_sdcard">เมานต์พื้นที่เก็บข้อมูลที่ใช้ร่วมกันที่ /sdcard</string>
+  <string name="workspace_detail_mount_sdcard_desc">AI และสคริปต์สามารถอ่านและเขียนไฟล์จริงในอุปกรณ์ได้ การเปลี่ยนแปลงจะมีผลเมื่อเรียกใช้คำสั่งถัดไปหรือเปิดเทอร์มินัลใหม่</string>
+  <string name="workspace_detail_android_bridge">บริดจ์คำสั่ง Android</string>
+  <string name="workspace_detail_android_bridge_desc">AI และสคริปต์สามารถใช้คำสั่ง android เพื่อควบคุมอุปกรณ์ด้วยสิทธิ์ของแอป และขอสิทธิ์รูทผ่าน su ได้ การเปลี่ยนแปลงจะมีผลเมื่อเรียกใช้คำสั่งถัดไปหรือเปิดเทอร์มินัลใหม่</string>
+  <string name="workspace_detail_storage_legacy_permission">ต้องมีสิทธิ์เข้าถึงพื้นที่เก็บข้อมูล</string>
+  <string name="workspace_detail_storage_legacy_permission_desc">แตะเพื่ออนุญาตให้แอปอ่านและเขียนไฟล์ในพื้นที่เก็บข้อมูลที่ใช้ร่วมกัน</string>
+  <string name="workspace_detail_storage_scoped">Android 10 จำกัดให้ /sdcard ใช้ได้เฉพาะโฟลเดอร์ของแอปที่ %1$s เมื่อถอนการติดตั้งแอป ไฟล์ในโฟลเดอร์นี้จะถูกลบด้วย</string>
 </resources>
