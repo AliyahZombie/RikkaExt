@@ -163,6 +163,30 @@ class MessageFtsManager(private val database: AppDatabase) {
         true
     }
 
+    internal suspend fun searchConversations(
+        search: ConversationSearch,
+        assistantIds: List<String>,
+    ): List<ConversationMatch> = withContext(Dispatchers.IO) {
+        if (assistantIds.isEmpty()) return@withContext emptyList()
+        val results = linkedMapOf<String, ConversationMatch>()
+        db.query(search.sql(), search.bindings(assistantIds)).use { cursor ->
+            while (cursor.moveToNext()) {
+                val id = cursor.getString(0)
+                val match = results.getOrPut(id) {
+                    ConversationMatch(
+                        id, cursor.getString(1), cursor.getLong(2), cursor.getInt(3) != 0, cursor.getInt(4)
+                    )
+                }
+                if (!cursor.isNull(5)) {
+                    match.hits.add(
+                        DialogueHit(cursor.getInt(5), cursor.getString(6).uppercase(), cursor.getString(7), cursor.getString(8))
+                    )
+                }
+            }
+        }
+        results.values.toList()
+    }
+
     suspend fun search(
         keyword: String,
         sort: MessageSearchSort = MessageSearchSort.RELEVANCE,

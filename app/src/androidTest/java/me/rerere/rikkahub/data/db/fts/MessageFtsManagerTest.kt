@@ -3,12 +3,15 @@ package me.rerere.rikkahub.data.db.fts
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.LocalDateTime
 import me.rerere.ai.ui.UIMessage
 import me.rerere.rikkahub.data.db.AppDatabase
 import me.rerere.rikkahub.data.db.AppDatabaseFactory
 import me.rerere.rikkahub.data.db.entity.ConversationEntity
+import me.rerere.rikkahub.data.db.entity.MessageNodeEntity
 import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.data.model.MessageNode
+import me.rerere.rikkahub.utils.JsonInstant
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -78,6 +81,57 @@ class MessageFtsManagerTest {
     }
 
     @Test
+    fun historySearchCombinesSelectedMessagesAndKeepsPositionsAcrossCompression() = runBlocking {
+        val branch = MessageNode(
+            messages = listOf(UIMessage.assistant("旧分支"), UIMessage.assistant("酒店推荐")),
+            selectIndex = 1,
+        )
+        val chat = conversation(
+            "旅行",
+            UIMessage.system("日本"),
+            UIMessage.user("日本旅游"),
+            UIMessage.user("摘要").copy(isContextCheckpoint = true),
+        ).let { it.copy(messageNodes = it.messageNodes + branch) }
+        save(chat, insert = true)
+        save(conversation("酒店", UIMessage.user("hello")), insert = true)
+        save(conversation("日本旅游 酒店", UIMessage.user("日本")).copy(assistantId = Uuid.random()), insert = true)
+
+        val scope = listOf(assistantId.toString())
+        val results = fts.searchConversations(ConversationSearch("日本 旅游 酒店"), scope)
+        assertEquals(2, results.size)
+        assertEquals(chat.id.toString(), results.first().id)
+        val hits = results.first().hits.sortedBy { it.position }
+        assertEquals(listOf(0, 1), hits.map { it.position })
+        assertEquals(listOf("USER", "ASSISTANT"), hits.map { it.role })
+        assertEquals(true, results.last().titleMatch)
+        assertEquals(0, results.last().hitCount)
+        assertEquals(0, fts.searchConversations(ConversationSearch("旧分支 摘要"), scope).size)
+    }
+
+    @Test
+    fun historySearchFiltersByMessageTimeAndPagesWithinOneChat() = runBlocking {
+        val chat = conversation("unrelated", *(1..6).map { day ->
+            UIMessage.user("release $day").copy(createdAt = LocalDateTime(2026, 1, day, 0, 0))
+        }.toTypedArray())
+        save(chat, insert = true)
+        val search = ConversationSearch(
+            "release",
+            range = ChatTimeRange(
+                after = java.time.LocalDateTime.of(2026, 1, 2, 0, 0),
+                before = java.time.LocalDateTime.of(2026, 1, 6, 0, 0),
+            ),
+            conversationId = chat.id.toString(),
+            sort = ConversationSearchSort.NEWEST,
+            offset = 1,
+            limit = 2,
+        )
+        val result = fts.searchConversations(search, listOf(assistantId.toString())).single()
+        assertEquals(4, result.hitCount)
+        assertEquals(listOf(3, 2), result.hits.map { it.position })
+        assertEquals(0, fts.searchConversations(search, listOf(Uuid.random().toString())).size)
+    }
+
+    @Test
     fun deletingConversationKeepsOthers() = runBlocking {
         val kept = conversation("kept", UIMessage.user("shared word kept"))
         val deleted = conversation("deleted", UIMessage.user("shared word deleted"))
@@ -123,6 +177,10 @@ class MessageFtsManagerTest {
             isPinned = false,
         )
         if (insert) database.conversationDao().insert(entity) else database.conversationDao().update(entity)
+        database.messageNodeDao().deleteByConversation(entity.id)
+        database.messageNodeDao().insertAll(conversation.messageNodes.mapIndexed { index, node ->
+            MessageNodeEntity(node.id.toString(), entity.id, index, JsonInstant.encodeToString(node.messages), node.selectIndex)
+        })
         fts.indexConversation(conversation)
     }
 

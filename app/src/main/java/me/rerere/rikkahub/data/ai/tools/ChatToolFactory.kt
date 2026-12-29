@@ -67,7 +67,7 @@ class ChatToolFactory(
             }
             addAll(localTools.getTools(assistant.localTools))
             if (assistant.enableRecentChatsReference) {
-                addAll(createConversationTools(conversationRepository, assistant.id))
+                addAll(createConversationTools(conversationRepository, assistant.id, conversationId))
             }
             addAll(createWorkspaceTools(workspaces, workspaceRepository, conversationId, backgroundShellManager, supportsImageInput))
             addAll(

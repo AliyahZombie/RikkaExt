@@ -28,6 +28,7 @@ import me.rerere.rikkahub.data.db.dao.FavoriteDAO
 import me.rerere.rikkahub.data.db.dao.MessageNodeDAO
 import me.rerere.rikkahub.data.db.entity.ConversationEntity
 import me.rerere.rikkahub.data.db.entity.MessageNodeEntity
+import me.rerere.rikkahub.data.db.fts.ConversationSearch
 import me.rerere.rikkahub.data.db.fts.MessageFtsManager
 import me.rerere.rikkahub.data.db.fts.MessageSearchSort
 import me.rerere.rikkahub.data.files.FilesManager
@@ -61,15 +62,13 @@ class ConversationRepository(
     suspend fun hasFileReference(fileUrl: String): Boolean =
         messageNodeDAO.hasFileReference(JsonInstant.encodeToString(fileUrl))
 
-    suspend fun getRecentConversations(assistantId: Uuid, limit: Int = 10): List<Conversation> {
-        return conversationDAO.getRecentConversationsOfAssistant(
-            assistantId = assistantId.toString(),
-            limit = limit
-        ).map { entity ->
-            val nodes = loadMessageNodes(entity.id)
-            conversationEntityToConversation(entity, nodes)
-        }
-    }
+    suspend fun getRecentConversations(
+        assistantId: Uuid,
+        limit: Int,
+        offset: Int,
+        after: Long?,
+        before: Long?,
+    ) = conversationDAO.getRecentConversationsOfAssistant(assistantId.toString(), limit, offset, after, before)
 
     fun getConversationsOfAssistant(assistantId: Uuid): Flow<List<Conversation>> {
         return conversationDAO
@@ -409,9 +408,9 @@ class ConversationRepository(
     }
 
     /** 只在 [assistantIds] 这些助手的对话里搜索 */
-    suspend fun searchMessagesOfAssistants(keyword: String, assistantIds: Set<Uuid>) =
+    internal suspend fun searchConversations(search: ConversationSearch, assistantIds: Set<Uuid>) =
         withIndexRecovery(emptyList()) {
-            messageFtsManager.search(keyword, MessageSearchSort.RELEVANCE, assistantIds.map { it.toString() })
+            messageFtsManager.searchConversations(search, assistantIds.map { it.toString() })
         }
 
     /**

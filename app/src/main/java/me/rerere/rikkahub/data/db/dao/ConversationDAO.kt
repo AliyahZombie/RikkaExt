@@ -48,9 +48,21 @@ interface ConversationDAO {
     ): PagingSource<Int, LightConversationEntity>
 
     @Query(
-        "SELECT * FROM conversationentity WHERE assistant_id = :assistantId ORDER BY is_pinned DESC, update_at DESC LIMIT :limit"
+        """
+        SELECT id, assistant_id AS assistantId, title, is_pinned AS isPinned, create_at AS createAt,
+               update_at AS updateAt, folder_id AS folderId, preview
+        FROM conversationentity WHERE assistant_id = :assistantId
+          AND (:after IS NULL OR update_at >= :after) AND (:before IS NULL OR update_at < :before)
+        ORDER BY update_at DESC, id LIMIT :limit OFFSET :offset
+        """
     )
-    suspend fun getRecentConversationsOfAssistant(assistantId: String, limit: Int): List<ConversationEntity>
+    suspend fun getRecentConversationsOfAssistant(
+        assistantId: String,
+        limit: Int,
+        offset: Int,
+        after: Long?,
+        before: Long?,
+    ): List<LightConversationEntity>
 
     @Query(
         "SELECT * FROM conversationentity WHERE title LIKE '%' || :searchText || '%' ORDER BY is_pinned DESC, update_at DESC"

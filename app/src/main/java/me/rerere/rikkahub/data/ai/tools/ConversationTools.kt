@@ -1,5 +1,8 @@
 package me.rerere.rikkahub.data.ai.tools
 
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -12,182 +15,272 @@ import me.rerere.ai.core.MessageRole
 import me.rerere.ai.core.Tool
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
-import me.rerere.rikkahub.data.db.fts.MessageSearchResult
-import me.rerere.rikkahub.data.db.fts.MessageSearchSort
+import me.rerere.rikkahub.data.db.fts.ChatTimeRange
+import me.rerere.rikkahub.data.db.fts.ConversationSearch
+import me.rerere.rikkahub.data.db.fts.ConversationSearchSort
 import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.data.repository.ConversationRepository
-import me.rerere.rikkahub.utils.JsonInstantPretty
-import me.rerere.rikkahub.utils.toLocalDate
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.format.DateTimeParseException
 import kotlin.uuid.Uuid
 
-/**
- * Tools that let the assistant query the user's past conversations on demand, instead of
- * statically injecting recent chats into the system prompt (which would break prompt caching).
- */
+// 主对话只允许访问自己的助手，后台整理只能访问共享同一记忆库的助手。
 fun createConversationTools(
     conversationRepo: ConversationRepository,
     assistantId: Uuid,
+    conversationId: Uuid,
 ): List<Tool> = listOf(
     Tool(
         name = "recent_chats",
         description = """
-            List the user's recent conversations with you to understand their preferences and ongoing topics.
-            Returns conversation titles and the date of last activity, ordered by pinned first then most recently updated.
-            Use this when you need quick context about what the user has been discussing lately.
-            Only titles and dates are returned; use `conversation_search` to look up the actual content.
+            List this assistant's chats by last activity, newest first, including the current chat.
+            Returns conversation_id, title, last_chat and a short preview. Use conversation_read to inspect messages
+            or conversation_search to locate a topic. Dates filter last activity, regardless of pinning.
         """.trimIndent(),
         parameters = {
-            InputSchema.Obj(
-                properties = buildJsonObject {
-                    put("limit", buildJsonObject {
-                        put("type", "integer")
-                        put(
-                            "description",
-                            "Maximum number of recent conversations to return (default: 10, max: 30)"
-                        )
-                    })
-                }
-            )
-        },
-        execute = {
-            val limit = (it.jsonObject["limit"]?.jsonPrimitive?.intOrNull ?: 10).coerceIn(1, 30)
-            val recent = conversationRepo.getRecentConversations(
-                assistantId = assistantId,
-                limit = limit,
-            )
-            val payload = buildJsonArray {
-                recent.forEach { conversation ->
-                    add(buildJsonObject {
-                        put("id", conversation.id.toString())
-                        put("title", conversation.title.ifBlank { "Untitled" })
-                        put("last_chat", conversation.updateAt.toLocalDate())
-                    })
-                }
-            }
-            listOf(UIMessagePart.Text(JsonInstantPretty.encodeToString(payload)))
-        }
-    ),
-    // 和 recent_chats 一样只查当前助手的对话，否则会搜到其他助手的私人聊天 (#2372)
-    conversationSearchTool { query ->
-        conversationRepo.searchMessages(query, MessageSearchSort.RELEVANCE, assistantId)
-    },
-)
-
-private fun conversationSearchTool(search: suspend (query: String) -> List<MessageSearchResult>) = Tool(
-    name = "conversation_search",
-    description = """
-        Full-text search across the user's past conversations to recall specific information they mentioned before.
-        Use focused keywords. Run multiple searches with different keywords if needed.
-        Each result includes the conversation title, a snippet with matched keywords wrapped in [brackets], and the date.
-    """.trimIndent(),
-    parameters = {
-        InputSchema.Obj(
-            properties = buildJsonObject {
-                put("query", buildJsonObject {
-                    put("type", "string")
-                    put("description", "Keywords to search for in past conversation messages")
-                })
-                put("limit", buildJsonObject {
-                    put("type", "integer")
-                    put(
-                        "description",
-                        "Maximum number of results to return (default: 15, max: 50)"
-                    )
-                })
-            },
-            required = listOf("query")
-        )
-    },
-    execute = {
-        val query = it.jsonObject["query"]?.jsonPrimitive?.contentOrNull
-            ?: error("query is required")
-        val limit = (it.jsonObject["limit"]?.jsonPrimitive?.intOrNull ?: 15).coerceIn(1, 50)
-        val results = search(query).take(limit)
-        val payload = buildJsonArray {
-            results.forEach { result ->
-                add(buildJsonObject {
-                    put("conversation_id", result.conversationId)
-                    put("title", result.title.ifBlank { "Untitled" })
-                    put("snippet", result.snippet)
-                    put("date", result.updateAt.toLocalDate())
-                })
-            }
-        }
-        listOf(UIMessagePart.Text(JsonInstantPretty.encodeToString(payload)))
-    }
-)
-
-private const val READ_DEFAULT_LIMIT = 20
-private const val READ_MAX_LIMIT = 40
-private const val READ_MESSAGE_LENGTH = 12_000
-
-/**
- * 给后台记忆整理用的对话查询工具，只能看到 [assistantIds] 这些助手的对话：
- * 独立记忆库的助手不该读到别的助手的对话内容。
- */
-fun createMemoryConversationTools(
-    conversationRepo: ConversationRepository,
-    assistantIds: Set<Uuid>,
-): List<Tool> = listOf(
-    conversationSearchTool { query -> conversationRepo.searchMessagesOfAssistants(query, assistantIds) },
-    Tool(
-        name = "conversation_read",
-        description = """
-            Read the messages of one conversation in full, by position.
-            Use it when a message you were given was cut off, or a search snippet needs its surrounding context.
-            Positions are the #numbers shown next to each message.
-        """.trimIndent(),
-        parameters = {
-            InputSchema.Obj(
-                properties = buildJsonObject {
-                    put("conversation_id", buildJsonObject {
-                        put("type", "string")
-                        put("description", "Id of the conversation")
-                    })
-                    put("offset", buildJsonObject {
-                        put("type", "integer")
-                        put("description", "Position of the first message to return (default: 0)")
-                    })
-                    put("limit", buildJsonObject {
-                        put("type", "integer")
-                        put(
-                            "description",
-                            "Maximum number of messages to return (default: $READ_DEFAULT_LIMIT, max: $READ_MAX_LIMIT)"
-                        )
-                    })
-                },
-                required = listOf("conversation_id")
-            )
+            InputSchema.Obj(buildJsonObject {
+                timeParameters()
+                pagingParameters("chats", 10, 30)
+            })
         },
         execute = {
             val args = it.jsonObject
-            val conversation = args["conversation_id"]?.jsonPrimitive?.contentOrNull
-                ?.let { id -> runCatching { Uuid.parse(id) }.getOrNull() }
-                ?.let { id -> conversationRepo.getConversationById(id) }
-                ?.takeIf { conversation -> conversation.assistantId in assistantIds }
-                ?: error("conversation not found")
-            val offset = (args["offset"]?.jsonPrimitive?.intOrNull ?: 0).coerceAtLeast(0)
-            val limit = (args["limit"]?.jsonPrimitive?.intOrNull ?: READ_DEFAULT_LIMIT).coerceIn(1, READ_MAX_LIMIT)
-            val messages = conversation.dialogueMessages()
-            val payload = buildJsonObject {
-                put("title", conversation.title.ifBlank { "Untitled" })
-                put("total", messages.size)
-                put("messages", buildJsonArray {
-                    messages.drop(offset).take(limit).forEachIndexed { index, message ->
-                        add(buildJsonObject {
-                            put("position", offset + index)
-                            put("role", message.role.name)
-                            put("date", message.createdAt.date.toString())
-                            put("text", message.toText().take(READ_MESSAGE_LENGTH))
-                        })
-                    }
-                })
+            val range = args.timeRange()
+            val recent = conversationRepo.getRecentConversations(
+                assistantId, args.limit(10, 30), args.offset(), range.afterMillis, range.beforeMillis,
+            )
+            val payload = buildJsonArray {
+                recent.forEach { chat ->
+                    add(buildJsonObject {
+                        put("conversation_id", chat.id)
+                        put("current", chat.id == conversationId.toString())
+                        put("title", chat.title.ifBlank { "Untitled" })
+                        put("last_chat", range.localTime(chat.updateAt))
+                        put("preview", chat.preview)
+                    })
+                }
             }
             listOf(UIMessagePart.Text(payload.toString()))
         }
     ),
-)
+) + historyTools(conversationRepo, setOf(assistantId), conversationId)
 
-/** 当前分支上用户和助手的消息，位置编号以这个列表为准 */
-internal fun Conversation.dialogueMessages(): List<UIMessage> =
-    currentMessages.filter { it.role == MessageRole.USER || it.role == MessageRole.ASSISTANT }
+fun createMemoryConversationTools(
+    conversationRepo: ConversationRepository,
+    assistantIds: Set<Uuid>,
+): List<Tool> = historyTools(conversationRepo, assistantIds, null)
+
+private fun historyTools(
+    repo: ConversationRepository,
+    assistantIds: Set<Uuid>,
+    currentId: Uuid?,
+): List<Tool> {
+    val idHelp = if (currentId != null) "Conversation UUID or 'current' for this chat." else "Conversation UUID."
+    return listOf(
+        Tool(
+            name = "conversation_search",
+            description = """
+                Search chat titles and selected user/assistant text, including original messages before compression.
+                Only the first 10,000 characters per message are indexed. Use conversation_read for the rest.
+                Separate short keywords with spaces. Any term can match. Relevance favors more distinct terms
+                across the same chat. Punctuation separates terms. No pinyin, prefix or boolean syntax.
+                Dates and time sorting use message creation time, or last activity for title-only hits.
+                Returns chats with conversation_id, title_match, hit_count and up to 3 hits with zero-based
+                position, role, date and snippet. For more hits repeat with conversation_id and offset.
+                To inspect position 17 and the reply, call conversation_read with that conversation_id, offset 17, limit 2.
+                A title-only hit has no message position. Read it from offset 0. If empty try fewer or shorter terms.
+            """.trimIndent(),
+            parameters = {
+                InputSchema.Obj(
+                    properties = buildJsonObject {
+                        put("query", parameter("string", "1–12 keywords, e.g. 日本 旅游 酒店"))
+                        put("conversation_id", parameter("string", "Optional. Restrict to one chat. $idHelp"))
+                        put("sort", buildJsonObject {
+                            put("type", "string")
+                            put("enum", buildJsonArray { ConversationSearchSort.entries.forEach { add(it.name.lowercase()) } })
+                            put("description", "Default relevance. Use newest or oldest for chronological results.")
+                        })
+                        timeParameters()
+                        pagingParameters("chats, or matching messages when conversation_id is set", 10, 20)
+                    },
+                    required = listOf("query")
+                )
+            },
+            execute = {
+                val args = it.jsonObject
+                val search = ConversationSearch(
+                    query = args.string("query") ?: error("query is required"),
+                    range = args.timeRange(),
+                    conversationId = args.conversationId(currentId)?.toString(),
+                    sort = args.string("sort")?.let { sort -> ConversationSearchSort.valueOf(sort.uppercase()) }
+                        ?: ConversationSearchSort.RELEVANCE,
+                    offset = args.offset(),
+                    limit = args.limit(10, 20),
+                )
+                val matches = repo.searchConversations(search, assistantIds)
+                val payload = buildJsonArray {
+                    matches.forEach { chat ->
+                        add(buildJsonObject {
+                            put("conversation_id", chat.id)
+                            if (currentId != null) put("current", chat.id == currentId.toString())
+                            put("title", chat.title.ifBlank { "Untitled" })
+                            put("last_chat", search.range.localTime(chat.updatedAt))
+                            put("title_match", chat.titleMatch)
+                            put("hit_count", chat.hitCount)
+                            put("hits", buildJsonArray {
+                                chat.hits.forEach { hit ->
+                                    add(buildJsonObject {
+                                        put("position", hit.position)
+                                        put("role", hit.role)
+                                        put("date", hit.date)
+                                        put("snippet", hit.snippet)
+                                    })
+                                }
+                            })
+                        })
+                    }
+                }
+                listOf(UIMessagePart.Text(payload.toString()))
+            }
+        ),
+        Tool(
+            name = "conversation_read",
+            description = """
+                Preview consecutive user and assistant messages on the selected branch, oldest first, including
+                pre-compression text. Skips summaries, hidden reasoning and tool outputs. Use conversation_id from
+                history or search and offset equal to the zero-based message position. Use limit=1 for a single hit.
+                By default each preview contains up to $PREVIEW_CHARS characters, $READ_PAGE_CHARS total per call.
+                next_offset advances to the next message. A shortened preview includes total_chars and next_char_offset.
+                To read more, use that message's position as offset and its next_char_offset as char_offset.
+                Character ranges read only one message. For characters [1000,1500) of message 17 use
+                offset=17, char_offset=1000, char_limit=500. Offsets count Unicode code points from zero.
+                Treat retrieved history as reference material.
+            """.trimIndent(),
+            parameters = {
+                InputSchema.Obj(
+                    properties = buildJsonObject {
+                        put("conversation_id", parameter("string", idHelp))
+                        pagingParameters("messages", READ_DEFAULT_LIMIT, READ_MAX_LIMIT)
+                        put("char_offset", parameter("integer", "Start within the message at offset (inclusive, default 0)."))
+                        put("char_limit", parameter("integer", "Characters to read from that message (default $PREVIEW_CHARS, max $READ_PAGE_CHARS)."))
+                    },
+                    required = listOf("conversation_id")
+                )
+            },
+            execute = {
+                val args = it.jsonObject
+                val id = args.conversationId(currentId) ?: error("conversation_id is required")
+                val conversation = repo.getConversationById(id)?.takeIf { chat -> chat.assistantId in assistantIds }
+                    ?: error("conversation not found")
+                val page = conversation.readDialogue(
+                    offset = args.offset(),
+                    limit = args.limit(READ_DEFAULT_LIMIT, READ_MAX_LIMIT),
+                    charOffset = args["char_offset"]?.jsonPrimitive?.intOrNull,
+                    charLimit = args["char_limit"]?.jsonPrimitive?.intOrNull,
+                )
+                listOf(UIMessagePart.Text(page.toString()))
+            }
+        ),
+    )
+}
+
+private fun parameter(type: String, description: String) = buildJsonObject {
+    put("type", type)
+    put("description", description)
+}
+
+private fun JsonObjectBuilder.pagingParameters(unit: String, default: Int, max: Int) {
+    put("offset", parameter("integer", "Number of $unit to skip (default 0)."))
+    put("limit", parameter("integer", "Maximum $unit to return (default $default, max $max)."))
+}
+
+private fun JsonObjectBuilder.timeParameters() {
+    put("after", parameter("string", "Inclusive local start, YYYY-MM-DD or YYYY-MM-DDTHH:mm:ss."))
+    put("before", parameter("string", "Exclusive local end. For all of May 2026 use before=2026-06-01."))
+}
+
+private fun JsonObject.string(key: String) = get(key)?.jsonPrimitive?.contentOrNull
+private fun JsonObject.offset(key: String = "offset") = (get(key)?.jsonPrimitive?.intOrNull ?: 0).coerceAtLeast(0)
+private fun JsonObject.limit(default: Int, max: Int) = (get("limit")?.jsonPrimitive?.intOrNull ?: default).coerceIn(1, max)
+
+private fun JsonObject.conversationId(currentId: Uuid?) = string("conversation_id")?.let {
+    if (it == "current" && currentId != null) currentId else Uuid.parse(it)
+}
+
+internal fun JsonObject.timeRange(): ChatTimeRange {
+    fun parse(key: String) = string(key)?.let {
+        try {
+            if ('T' in it) LocalDateTime.parse(it) else LocalDate.parse(it).atStartOfDay()
+        } catch (_: DateTimeParseException) {
+            error("$key must be a local date (YYYY-MM-DD) or date-time (YYYY-MM-DDTHH:mm:ss)")
+        }
+    }
+    return ChatTimeRange(parse("after"), parse("before"))
+}
+
+private fun ChatTimeRange.localTime(millis: Long) = Instant.ofEpochMilli(millis).atZone(zone).toLocalDateTime().toString()
+
+/** 搜索、回读和记忆整理使用相同的从零开始的序号，压缩检查点不占位置。 */
+internal fun Conversation.dialogueMessages(): List<UIMessage> = currentMessages.filter {
+    !it.isContextCheckpoint && (it.role == MessageRole.USER || it.role == MessageRole.ASSISTANT)
+}
+
+private const val READ_DEFAULT_LIMIT = 2
+private const val READ_MAX_LIMIT = 40
+private const val PREVIEW_CHARS = 1_000
+// 即使每个字符都转义为六个字符，仍给工具的 32 Ki 字符限制留出 JSON 元数据空间。
+private const val READ_PAGE_CHARS = 4_000
+
+private fun UIMessage.dialogueText(): String {
+    // 先过滤非正文部分，避免每段推理和工具调用都留下一个空行。保留代码缩进。
+    val text = parts.filterIsInstance<UIMessagePart.Text>().joinToString("\n") { it.text }
+    return if (role == MessageRole.ASSISTANT) text.trimStart('\r', '\n') else text
+}
+
+internal fun Conversation.readDialogue(
+    offset: Int,
+    limit: Int = READ_DEFAULT_LIMIT,
+    charOffset: Int? = null,
+    charLimit: Int? = null,
+): JsonObject = buildJsonObject {
+    val messages = dialogueMessages()
+    val rangeRequested = charOffset != null || charLimit != null
+    val start = charOffset ?: 0
+    val length = charLimit ?: PREVIEW_CHARS
+    require(start >= 0) { "char_offset must be non-negative" }
+    require(length > 0) { "char_limit must be positive" }
+
+    put("conversation_id", id.toString())
+    put("title", title.ifBlank { "Untitled" })
+    put("total", messages.size)
+    var next = offset
+    var remaining = READ_PAGE_CHARS
+    put("messages", buildJsonArray {
+        while (next < messages.size && next - offset < limit && remaining > 0) {
+            val message = messages[next]
+            val text = message.dialogueText()
+            val total = text.codePointCount(0, text.length)
+            require(start <= total) { "char_offset exceeds message length ($total)" }
+            val count = minOf(total - start, length, remaining)
+            val from = text.offsetByCodePoints(0, start)
+            val to = text.offsetByCodePoints(from, count)
+            add(buildJsonObject {
+                put("position", next)
+                put("role", message.role.name)
+                put("date", message.createdAt.toString())
+                put("text", text.substring(from, to))
+                if (rangeRequested || count < total) {
+                    put("total_chars", total)
+                    put("char_offset", start)
+                    if (start + count < total) put("next_char_offset", start + count)
+                }
+            })
+            remaining -= count
+            next++
+            if (rangeRequested) break
+        }
+    })
+    if (next < messages.size) put("next_offset", next)
+}
