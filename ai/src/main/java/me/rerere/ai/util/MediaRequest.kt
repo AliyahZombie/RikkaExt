@@ -5,7 +5,6 @@ import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody
-import okhttp3.RequestBody.Companion.toRequestBody
 import okio.BufferedSink
 import java.io.File
 import java.io.FilterOutputStream
@@ -59,8 +58,8 @@ internal class MediaRequest(messages: List<UIMessage>) {
     }
 
     fun body(request: JsonObject): RequestBody {
+        if (files.isEmpty()) return request.toJsonRequestBody()
         val encoded = json.encodeToString(request)
-        if (files.isEmpty()) return encoded.toRequestBody(jsonType)
 
         val segments = mutableListOf<Pair<ByteArray, File>>()
         var offset = 0

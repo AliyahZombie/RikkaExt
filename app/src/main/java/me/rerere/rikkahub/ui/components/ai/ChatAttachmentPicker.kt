@@ -151,7 +151,7 @@ internal fun rememberChatAttachmentPickerActions(
                     val mime = filesManager.getChatMimeType(uri) ?: fallbackType ?: "text/plain"
                     val audio = mime.startsWith("audio/") || fallbackType == "audio/*"
                     val video = mime.startsWith("video/") || fallbackType == "video/*"
-                    if (!audio && !video && !isAllowedFileType(name, mime)) {
+                    if (!audio && !video && !isAllowedFileType(mime) { filesManager.isTextContent(uri) }) {
                         errors += resources.getString(R.string.chat_input_unsupported_file_type, name)
                         return@mapNotNull null
                     }

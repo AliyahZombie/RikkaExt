@@ -109,6 +109,7 @@ object ToolUIRegistry {
         ReadFileToolUI("workspace_read_file"),
         ReadFileToolUI("workspace_read_image"),
         ReadFileToolUI("read_image"),
+        ReadDocumentToolUI,
         WriteFileToolUI,
         ShellToolUI,
         PhoneUseToolUI,

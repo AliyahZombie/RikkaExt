@@ -7,11 +7,13 @@ import me.rerere.ai.core.Tool
 import me.rerere.ai.provider.BuiltInTools
 import me.rerere.ai.provider.Modality
 import me.rerere.ai.provider.Model
+import me.rerere.ai.provider.ModelAbility
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.ai.mcp.McpManager
 import me.rerere.rikkahub.data.ai.mcp.mcpToolName
 import me.rerere.rikkahub.data.ai.tools.local.LocalTools
 import me.rerere.rikkahub.data.datastore.Settings
+import me.rerere.rikkahub.data.files.DocumentReader
 import me.rerere.rikkahub.data.files.FileFolders
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.repository.ConversationRepository
@@ -47,6 +49,7 @@ class ChatToolFactory(
     private val skillManager: SkillManager,
     private val workspaceRepository: WorkspaceRepository,
     private val backgroundShellManager: BackgroundShellManager,
+    private val documentReader: DocumentReader,
 ) {
     suspend fun createTools(
         settings: Settings,
@@ -55,6 +58,7 @@ class ChatToolFactory(
         conversationId: Uuid,
         workspaceCwd: String? = null,
         searchResultDistiller: SearchResultDistiller? = null,
+        documents: List<UIMessagePart.Document> = emptyList(),
     ): List<Tool> {
         val supportsImageInput = Modality.IMAGE in model.inputModalities
         val workspaces = workspaceRepository.readyWorkspacesOf(assistant, workspaceCwd)
@@ -68,6 +72,10 @@ class ChatToolFactory(
             addAll(localTools.getTools(assistant.localTools))
             if (assistant.enableRecentChatsReference) {
                 addAll(createConversationTools(conversationRepository, assistant.id, conversationId))
+            }
+            // 模型不支持工具时长附件仍然直接附上全文
+            if (ModelAbility.TOOL in model.abilities) {
+                addAll(createDocumentTools(documents) { documentReader.read(it) })
             }
             addAll(createWorkspaceTools(workspaces, workspaceRepository, conversationId, backgroundShellManager, supportsImageInput))
             addAll(
