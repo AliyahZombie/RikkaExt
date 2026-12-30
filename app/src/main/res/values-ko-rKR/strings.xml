@@ -905,7 +905,6 @@ mDNS 주소: .local 호스트네임을 사용하며, IP를 몰라도 같은 네�
   <string name="setting_provider_page_save_success">저장 성공</string>
   <string name="setting_provider_page_scan_qr_code">QR 코드 스캔</string>
   <string name="setting_provider_page_search_providers">공급자 검색</string>
-  <string name="setting_provider_page_recommend">추천 공급자</string>
   <string name="setting_provider_page_select_all">전체 선택 (%1$d)</string>
   <string name="setting_provider_page_select_from_gallery">갤러리에서 선택</string>
   <string name="setting_provider_page_service_account_email">서비스 계정 이메일</string>
@@ -2059,7 +2058,6 @@ mDNS 주소: .local 호스트네임을 사용하며, IP를 몰라도 같은 네�
   <string name="setting_provider_page_category_all">전체</string>
   <string name="setting_provider_page_category_official">공식</string>
   <string name="setting_provider_page_category_aggregator">애그리게이터</string>
-  <string name="setting_provider_page_category_third_party">타사</string>
   <string name="setting_provider_page_category_custom">사용자 지정</string>
   <string name="setting_model_page_enable_tool_auto_approval">도구 자동 승인</string>
   <string name="setting_model_page_enable_tool_auto_approval_desc">승인이 필요한 도구 호출을 빠른 모델이 검토합니다. 안전한 호출은 바로 실행되고 나머지는 직접 확인합니다</string>

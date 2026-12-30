@@ -951,7 +951,6 @@
   <string name="setting_provider_page_save_success">บันทึกสำเร็จ</string>
   <string name="setting_provider_page_scan_qr_code">สแกน QR Code</string>
   <string name="setting_provider_page_search_providers">ค้นหาผู้ให้บริการ</string>
-  <string name="setting_provider_page_recommend">ผู้ให้บริการที่แนะนำ</string>
   <string name="setting_provider_page_select_all">เลือกทั้งหมด (%1$d)</string>
   <string name="setting_provider_page_select_from_gallery">เลือกจากแกลเลอรี</string>
   <string name="setting_provider_page_service_account_email">อีเมลบัญชีบริการ</string>
@@ -2059,7 +2058,6 @@
   <string name="setting_provider_page_category_all">ทั้งหมด</string>
   <string name="setting_provider_page_category_official">อย่างเป็นทางการ</string>
   <string name="setting_provider_page_category_aggregator">ผู้รวบรวม</string>
-  <string name="setting_provider_page_category_third_party">บุคคลที่สาม</string>
   <string name="setting_provider_page_category_custom">กำหนดเอง</string>
   <string name="setting_model_page_enable_tool_auto_approval">อนุมัติเครื่องมืออัตโนมัติ</string>
   <string name="setting_model_page_enable_tool_auto_approval_desc">โมเดลแบบเร็วจะตรวจสอบการเรียกใช้เครื่องมือที่ต้องได้รับอนุมัติ รายการที่ปลอดภัยจะทำงานทันที ส่วนที่เหลือคุณเป็นผู้ยืนยัน</string>

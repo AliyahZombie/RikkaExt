@@ -905,7 +905,6 @@ mDNSアドレス: .localホスト名を使用し、IPを知らなくても同じ
   <string name="setting_provider_page_save_success">保存に成功しました</string>
   <string name="setting_provider_page_scan_qr_code">QRコードをスキャン</string>
   <string name="setting_provider_page_search_providers">プロバイダーを検索</string>
-  <string name="setting_provider_page_recommend">おすすめのプロバイダー</string>
   <string name="setting_provider_page_select_all">すべて選択 (%1$d)</string>
   <string name="setting_provider_page_select_from_gallery">ギャラリーから選択</string>
   <string name="setting_provider_page_service_account_email">サービスアカウントメール</string>
@@ -2059,7 +2058,6 @@ mDNSアドレス: .localホスト名を使用し、IPを知らなくても同じ
   <string name="setting_provider_page_category_all">すべて</string>
   <string name="setting_provider_page_category_official">公式</string>
   <string name="setting_provider_page_category_aggregator">アグリゲーター</string>
-  <string name="setting_provider_page_category_third_party">サードパーティ</string>
   <string name="setting_provider_page_category_custom">カスタム</string>
   <string name="setting_model_page_enable_tool_auto_approval">ツールを自動承認</string>
   <string name="setting_model_page_enable_tool_auto_approval_desc">承認が必要なツール呼び出しを高速モデルが審査します。安全なものはすぐに実行され、それ以外は確認を求めます</string>
