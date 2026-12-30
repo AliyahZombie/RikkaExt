@@ -18,16 +18,21 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.data.files.FileUtils
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.utils.base64Encode
 import me.rerere.rikkahub.utils.navigateToChatPage
@@ -36,10 +41,18 @@ import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 
 @Composable
-fun ShareHandlerPage(text: String, image: String?) {
+fun ShareHandlerPage(text: String, streamUri: String?) {
     val vm: ShareHandlerVM = koinViewModel(parameters = { parametersOf(text) })
     val settings by vm.settings.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val attachment by produceState<Pair<String?, String?>?>(null, streamUri) {
+        value = streamUri?.toUri()?.let { uri ->
+            withContext(Dispatchers.IO) {
+                FileUtils.getFileMimeType(context, uri) to FileUtils.getFileNameFromUri(context, uri)
+            }
+        }
+    }
     val navController = LocalNavController.current
     Scaffold(
         topBar = {
@@ -69,12 +82,17 @@ fun ShareHandlerPage(text: String, image: String?) {
                             style = MaterialTheme.typography.bodySmall
                         )
 
-                        image?.let {
-                            AsyncImage(
-                                model = it,
-                                contentDescription = null,
-                                modifier = Modifier.fillMaxWidth()
-                            )
+                        attachment?.let { (mime, name) ->
+                            when (mime?.substringBefore('/')) {
+                                "audio" -> Text(name ?: stringResource(R.string.audio))
+                                "video" -> Text(name ?: stringResource(R.string.video))
+                                "image" -> AsyncImage(
+                                    model = streamUri,
+                                    contentDescription = null,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                else -> Text(name.orEmpty())
+                            }
                         }
                     }
                 }
@@ -88,7 +106,7 @@ fun ShareHandlerPage(text: String, image: String?) {
                             navigateToChatPage(
                                 navigator = navController,
                                 initText = vm.shareText.base64Encode(),
-                                initFiles = image?.let { listOf(it.toUri()) } ?: emptyList()
+                                initFiles = streamUri?.let { listOf(it.toUri()) } ?: emptyList()
                             )
                         }
                     },

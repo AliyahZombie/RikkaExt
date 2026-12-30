@@ -181,18 +181,15 @@ class ChatVM(
         }
     }
 
-    private fun createIncomingParts(files: List<Uri>): List<UIMessagePart> {
-        val localFiles = filesManager.createChatFilesByContents(files)
-        val contentTypes = files.mapNotNull { file -> filesManager.getFileMimeType(file) }
-        return buildList {
-            localFiles.forEachIndexed { index, file ->
-                val type = contentTypes.getOrNull(index)
-                when {
-                    type?.startsWith("image/") == true -> add(UIMessagePart.Image(url = file.toString()))
-                    type?.startsWith("video/") == true -> add(UIMessagePart.Video(url = file.toString()))
-                    type?.startsWith("audio/") == true -> add(UIMessagePart.Audio(url = file.toString()))
-                }
-            }
+    private fun createIncomingParts(files: List<Uri>): List<UIMessagePart> = files.mapNotNull { uri ->
+        // 逐个匹配类型，避免某个文件读取失败导致后续附件错位。
+        val kind = filesManager.getChatMimeType(uri)?.substringBefore('/')
+        if (kind != "image" && kind != "audio" && kind != "video") return@mapNotNull null
+        val local = filesManager.createChatFilesByContents(listOf(uri)).firstOrNull() ?: return@mapNotNull null
+        when (kind) {
+            "audio" -> UIMessagePart.Audio(local.toString())
+            "video" -> UIMessagePart.Video(local.toString())
+            else -> UIMessagePart.Image(local.toString())
         }
     }
 

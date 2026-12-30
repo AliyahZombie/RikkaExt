@@ -1,5 +1,6 @@
 package me.rerere.rikkahub.ui.components.ai
 
+import android.Manifest
 import android.net.Uri
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -38,6 +39,7 @@ internal data class ChatAttachmentPickerActions(
     val onPickImage: () -> Unit,
     val onPickVideo: () -> Unit,
     val onPickAudio: () -> Unit,
+    val onRecordAudio: () -> Unit,
     val onPickFile: () -> Unit,
     val onSketch: () -> Unit,
 )
@@ -120,54 +122,69 @@ internal fun rememberChatAttachmentPickerActions(
             }
         }
 
-    val videoPickerLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { selectedUris ->
-            if (selectedUris.isNotEmpty()) {
-                inputState.addVideos(filesManager.createChatFilesByContents(selectedUris))
-                onAttachmentAdded()
-            }
+    val scope = rememberCoroutineScope()
+    var recording by remember(inputState) { mutableStateOf(false) }
+    val microphone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            recording = true
+        } else {
+            toaster.show(resources.getString(R.string.chat_input_recording_failed), type = ToastType.Error)
         }
-
-    val audioPickerLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { selectedUris ->
-            if (selectedUris.isNotEmpty()) {
-                inputState.addAudios(filesManager.createChatFilesByContents(selectedUris))
+    }
+    if (recording) {
+        RecordingDialog(
+            onRecorded = { file ->
+                inputState.addAudios(listOf(filesManager.attachRecording(file)))
                 onAttachmentAdded()
-            }
-        }
+            },
+            onDismiss = { recording = false },
+        )
+    }
 
-    val filePickerLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-            if (uris.isNotEmpty()) {
-                val documents = uris.mapNotNull { uri ->
-                    val fileName = filesManager.getFileNameFromUri(uri) ?: "file"
-                    val mime = filesManager.getFileMimeType(uri) ?: "text/plain"
-                    if (isAllowedFileType(fileName, mime)) {
-                        val localUri = filesManager.createChatFilesByContents(listOf(uri)).firstOrNull()
-                            ?: run {
-                                toaster.show(
-                                    resources.getString(R.string.chat_input_file_read_failed, fileName),
-                                    type = ToastType.Error
-                                )
-                                return@mapNotNull null
-                            }
-                        UIMessagePart.Document(url = localUri.toString(), fileName = fileName, mime = mime)
-                    } else {
-                        toaster.show(
-                            resources.getString(R.string.chat_input_unsupported_file_type, fileName),
-                            type = ToastType.Error
-                        )
-                        null
+    fun importFiles(uris: List<Uri>, fallbackType: String? = null) {
+        if (uris.isEmpty()) return
+        scope.launch {
+            val errors = mutableListOf<String>()
+            val parts = withContext(Dispatchers.IO) {
+                uris.mapNotNull { uri ->
+                    val name = filesManager.getFileNameFromUri(uri) ?: "file"
+                    val mime = filesManager.getChatMimeType(uri) ?: fallbackType ?: "text/plain"
+                    val audio = mime.startsWith("audio/") || fallbackType == "audio/*"
+                    val video = mime.startsWith("video/") || fallbackType == "video/*"
+                    if (!audio && !video && !isAllowedFileType(name, mime)) {
+                        errors += resources.getString(R.string.chat_input_unsupported_file_type, name)
+                        return@mapNotNull null
+                    }
+                    val local = filesManager.createChatFilesByContents(listOf(uri)).firstOrNull()
+                    if (local == null) {
+                        errors += resources.getString(R.string.chat_input_file_read_failed, name)
+                        return@mapNotNull null
+                    }
+                    when {
+                        audio -> UIMessagePart.Audio(local.toString())
+                        video -> UIMessagePart.Video(local.toString())
+                        else -> UIMessagePart.Document(local.toString(), name, mime)
                     }
                 }
-                if (documents.isNotEmpty()) {
-                    inputState.addFiles(documents)
-                    onAttachmentAdded()
-                }
+            }
+            errors.forEach { toaster.show(it, type = ToastType.Error) }
+            if (parts.isNotEmpty()) {
+                inputState.messageContent += parts
+                onAttachmentAdded()
             }
         }
+    }
 
-    val scope = rememberCoroutineScope()
+    val videoPickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) {
+        importFiles(it, "video/*")
+    }
+    val audioPickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) {
+        importFiles(it, "audio/*")
+    }
+    val filePickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) {
+        importFiles(it)
+    }
+
     var showSketch by remember { mutableStateOf(false) }
     if (showSketch) {
         SketchDialog(
@@ -187,6 +204,7 @@ internal fun rememberChatAttachmentPickerActions(
         onPickImage = { imagePickerLauncher.launch("image/*") },
         onPickVideo = { videoPickerLauncher.launch("video/*") },
         onPickAudio = { audioPickerLauncher.launch("audio/*") },
+        onRecordAudio = { microphone.launch(Manifest.permission.RECORD_AUDIO) },
         onPickFile = { filePickerLauncher.launch(arrayOf("*/*")) },
         onSketch = { showSketch = true },
     )

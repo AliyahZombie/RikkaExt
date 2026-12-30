@@ -19,6 +19,8 @@ data class Model(
     val providerOverwrite: ProviderSetting? = null,
     // 上下文窗口大小(token)
     val contextLength: Int = 1_000_000,
+    // 用户手动修改过输入模态，不再为旧模型配置补充推断出的音视频能力。
+    val customInputModalities: Boolean = false,
 )
 
 /**
@@ -47,6 +49,8 @@ enum class ModelType {
 enum class Modality {
     TEXT,
     IMAGE,
+    AUDIO,
+    VIDEO,
 }
 
 @Serializable

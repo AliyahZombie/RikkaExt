@@ -12,10 +12,18 @@ internal fun pcm16ToWav(
     channels: Int = 1,
     bitsPerSample: Int = 16,
 ): ByteArray {
+    return wavHeader(pcm.size, sampleRate, channels, bitsPerSample) + pcm
+}
+
+internal fun wavHeader(
+    dataSize: Int,
+    sampleRate: Int,
+    channels: Int = 1,
+    bitsPerSample: Int = 16,
+): ByteArray {
     val byteRate = sampleRate * channels * bitsPerSample / 8
     val blockAlign = channels * bitsPerSample / 8
-    val dataSize = pcm.size
-    val out = ByteArrayOutputStream(44 + dataSize)
+    val out = ByteArrayOutputStream(44)
 
     // RIFF header
     out.write("RIFF".toByteArray(Charsets.US_ASCII))
@@ -33,7 +41,6 @@ internal fun pcm16ToWav(
     // data chunk
     out.write("data".toByteArray(Charsets.US_ASCII))
     out.writeIntLE(dataSize)
-    out.write(pcm)
     return out.toByteArray()
 }
 

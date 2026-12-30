@@ -1,5 +1,6 @@
 package me.rerere.rikkahub.data.ai
 
+import me.rerere.ai.util.StreamingMediaBody
 import me.rerere.common.android.LogEntry
 import me.rerere.common.android.Logging
 import okhttp3.Interceptor
@@ -17,6 +18,7 @@ class RequestLoggingInterceptor : Interceptor {
 
         val requestHeaders = request.headers.toMap()
         val requestBody = request.body?.let { body ->
+            if (body is StreamingMediaBody) return@let "[Media request omitted]"
             val buffer = Buffer()
             body.writeTo(buffer)
             buffer.readUtf8()

@@ -72,6 +72,25 @@ class ChatCompletionsRequestMessageTest {
     }
 
     @Test
+    fun `mixed text and media use chat completions audio data and video URL`() {
+        val video = "data:video/webm;base64,Yg=="
+        val message = UIMessage(
+            role = MessageRole.USER,
+            parts = listOf(
+                UIMessagePart.Text("describe"),
+                UIMessagePart.Audio("data:audio/mpeg;base64,YQ=="),
+                UIMessagePart.Video(video),
+            ),
+        )
+        val parts = invokeBuildMessages(listOf(message)).single().jsonObject.getValue("content").jsonArray
+        assertEquals(3, parts.size)
+        val audio = parts[1].jsonObject.getValue("input_audio").jsonObject
+        assertEquals("mp3", audio.getValue("format").jsonPrimitive.content)
+        assertEquals("YQ==", audio.getValue("data").jsonPrimitive.content)
+        assertEquals(video, parts[2].jsonObject.getValue("video_url").jsonObject.getValue("url").jsonPrimitive.content)
+    }
+
+    @Test
     fun `tool images follow all parallel results in a single user message before the next step`() {
         val first = UIMessagePart.Image("data:image/jpeg;base64,YQ==")
         val second = UIMessagePart.Image("data:image/png;base64,Yg==")

@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Log
+import android.webkit.MimeTypeMap
 import androidx.core.net.toFile
 import androidx.core.net.toUri
 import java.io.File
@@ -102,6 +103,14 @@ class FilesManager(
     fun getFile(entity: ManagedFileEntity): File =
         File(context.filesDir, entity.relativePath)
 
+    fun attachRecording(recording: File): Uri {
+        val name = "recording_${System.currentTimeMillis()}.wav"
+        val file = createTargetFile(FileFolders.UPLOAD, name, "audio/wav")
+        check(recording.renameTo(file)) { "Failed to save recording" }
+        trackManagedFile(FileFolders.UPLOAD, file, name, "audio/wav")
+        return file.toUri()
+    }
+
     fun createChatFilesByContents(uris: List<Uri>): List<Uri> {
         val newUris = mutableListOf<Uri>()
         val dir = context.filesDir.resolve(FileFolders.UPLOAD)
@@ -114,15 +123,15 @@ class FilesManager(
                 val sourceMime = getFileMimeType(uri)
                 val fileName = buildUuidFileName(displayName = sourceName, mimeType = sourceMime)
                 val file = dir.resolve(fileName)
-                if (!file.exists()) {
-                    file.createNewFile()
-                }
                 val inputStream = context.contentResolver.openInputStream(uri)
                     ?: error("Failed to open input stream for $uri")
-                inputStream.use { input ->
-                    file.outputStream().use { output ->
-                        input.copyTo(output)
+                try {
+                    inputStream.use { input ->
+                        file.outputStream().use { output -> input.copyTo(output) }
                     }
+                } catch (e: Exception) {
+                    file.delete()
+                    throw e
                 }
                 val guessedMime = sourceMime ?: guessMimeType(file, sourceName)
                 trackManagedFile(
@@ -501,6 +510,13 @@ class FilesManager(
 
     fun getFileNameFromUri(uri: Uri): String? =
         FileUtils.getFileNameFromUri(context, uri)
+
+    fun getChatMimeType(uri: Uri): String? {
+        val mime = getFileMimeType(uri)
+        if (mime != null && mime != "application/octet-stream") return mime
+        val extension = getFileNameFromUri(uri)?.substringAfterLast('.', "")?.lowercase()
+        return MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension) ?: mime
+    }
 
     fun getFileMimeType(uri: Uri): String? =
         FileUtils.getFileMimeType(context, uri)

@@ -2051,4 +2051,7 @@
   <string name="workspace_detail_storage_legacy_permission">Speicherzugriff erforderlich</string>
   <string name="workspace_detail_storage_legacy_permission_desc">Tippe hier, damit die App Dateien im gemeinsamen Speicher lesen und ändern kann.</string>
   <string name="workspace_detail_storage_scoped">Android 10 beschränkt /sdcard auf den App-Ordner %1$s. Bei der Deinstallation der App werden die Dateien in diesem Ordner gelöscht.</string>
+  <string name="chat_input_record_audio">Aufnehmen</string>
+  <string name="chat_input_recording_failed">Aufnahme fehlgeschlagen. Prüfe den Mikrofonzugriff und versuche es erneut.</string>
+  <string name="chat_input_media_unsupported">Wähle ein Modell, das diese Medien unterstützt, oder verbinde einen lokalen Arbeitsbereich.</string>
 </resources>

@@ -25,6 +25,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
 import me.rerere.ai.core.InputSchema
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.core.ReasoningLevel
@@ -48,9 +49,11 @@ import me.rerere.ai.ui.UIMessagePart
 import me.rerere.ai.ui.metadataAs
 import me.rerere.ai.ui.toMetadata
 import me.rerere.ai.util.KeyRoulette
+import me.rerere.ai.util.MediaRequest
 import me.rerere.ai.util.configureReferHeaders
 import me.rerere.ai.util.configureSessionHeaders
 import me.rerere.ai.util.encodeBase64
+import me.rerere.ai.util.inlineMedia
 import me.rerere.ai.util.json
 import me.rerere.ai.util.logRequestBody
 import me.rerere.ai.util.logResponseContent
@@ -64,10 +67,8 @@ import me.rerere.common.http.jsonObjectOrNull
 import me.rerere.common.http.jsonPrimitiveOrNull
 import me.rerere.common.http.sse.newEventSource
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okhttp3.sse.EventSource
 import okhttp3.sse.EventSourceListener
@@ -84,9 +85,10 @@ class ChatCompletionsAPI(
         messages: List<UIMessage>,
         params: TextGenerationParams,
     ): TextGenerationResult = withContext(Dispatchers.IO) {
+        val media = MediaRequest(messages)
         val requestBody =
             buildChatCompletionRequest(
-                messages = messages,
+                messages = media.messages,
                 params = params,
                 providerSetting = providerSetting
             )
@@ -94,7 +96,7 @@ class ChatCompletionsAPI(
         val request = Request.Builder()
             .url("${providerSetting.baseUrl}${providerSetting.chatCompletionsPath}")
             .headers(providerSetting.mergeCustomHeaders(params.customHeaders))
-            .post(json.encodeToString(requestBody).toRequestBody("application/json".toMediaType()))
+            .post(media.body(requestBody))
             .addHeader(
                 "Authorization",
                 "Bearer ${keyRoulette.next(providerSetting.apiKey, providerSetting.id.toString())}"
@@ -140,8 +142,9 @@ class ChatCompletionsAPI(
         messages: List<UIMessage>,
         params: TextGenerationParams,
     ): Flow<StreamChunk> = callbackFlow {
+        val media = MediaRequest(messages)
         val requestBody = buildChatCompletionRequest(
-            messages = messages,
+            messages = media.messages,
             params = params,
             providerSetting = providerSetting,
             stream = true,
@@ -150,7 +153,7 @@ class ChatCompletionsAPI(
         val request = Request.Builder()
             .url("${providerSetting.baseUrl}${providerSetting.chatCompletionsPath}")
             .headers(providerSetting.mergeCustomHeaders(params.customHeaders))
-            .post(json.encodeToString(requestBody).toRequestBody("application/json".toMediaType()))
+            .post(media.body(requestBody))
             .addHeader(
                 "Authorization",
                 "Bearer ${keyRoulette.next(providerSetting.apiKey, providerSetting.id.toString())}"
@@ -653,8 +656,9 @@ class ChatCompletionsAPI(
         add(buildJsonObject {
             put("role", JsonPrimitive(message.role.name.lowercase()))
 
-            if (message.parts.isOnlyTextPart()) {
-                put("content", message.parts.filterIsInstance<UIMessagePart.Text>().first().text)
+            val text = message.parts.singleOrNull() as? UIMessagePart.Text
+            if (text != null) {
+                put("content", text.text)
             } else {
                 putJsonArray("content") {
                     message.parts.forEach { part ->
@@ -665,6 +669,20 @@ class ChatCompletionsAPI(
                                     put("text", part.text)
                                 })
                             }
+
+                            is UIMessagePart.Audio -> add(buildJsonObject {
+                                val audio = part.inlineMedia()
+                                put("type", "input_audio")
+                                putJsonObject("input_audio") {
+                                    put("data", audio.data)
+                                    put("format", audio.audioFormat)
+                                }
+                            })
+
+                            is UIMessagePart.Video -> add(buildJsonObject {
+                                put("type", "video_url")
+                                putJsonObject("video_url") { put("url", part.url) }
+                            })
 
                             is UIMessagePart.Image -> {
                                 add(buildJsonObject {
@@ -802,12 +820,6 @@ class ChatCompletionsAPI(
                 ?: jsonObject["prompt_cache_hit_tokens"]?.jsonPrimitive?.intOrNull
                 ?: 0
         )
-    }
-
-    private fun List<UIMessagePart>.isOnlyTextPart(): Boolean {
-        val gonnaSend = filter { it is UIMessagePart.Text || it is UIMessagePart.Image }.size
-        val texts = filter { it is UIMessagePart.Text }.size
-        return gonnaSend == texts && texts == 1
     }
 }
 

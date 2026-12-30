@@ -71,6 +71,8 @@ import me.rerere.ai.provider.ModelType
 import me.rerere.ai.provider.ProviderSetting
 import me.rerere.ai.provider.filterByKeywords
 import me.rerere.hugeicons.HugeIcons
+import me.rerere.hugeicons.stroke.Video01
+import me.rerere.hugeicons.stroke.MusicNote03
 import me.rerere.hugeicons.stroke.ArrowDown01
 import me.rerere.hugeicons.stroke.ArrowRight01
 import me.rerere.hugeicons.stroke.Brain02
@@ -82,6 +84,7 @@ import me.rerere.hugeicons.stroke.Search01
 import me.rerere.hugeicons.stroke.Text
 import me.rerere.hugeicons.stroke.Tools
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.data.ai.transformers.effectiveInputModalities
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.datastore.findModelById
@@ -840,7 +843,7 @@ private fun ModelItem(
                     ) {
                         ModelTypeTag(model = model)
 
-                        ModelModalityTag(model = model)
+                        ModelModalityTag(model = model, provider = providerSetting)
 
                         ModelAbilityTag(model = model)
                     }
@@ -870,15 +873,17 @@ fun ModelTypeTag(model: Model) {
 }
 
 @Composable
-fun ModelModalityTag(model: Model) {
+fun ModelModalityTag(model: Model, provider: ProviderSetting? = null) {
     Tag(
         type = TagType.SUCCESS
     ) {
-        model.inputModalities.fastForEach { modality ->
+        model.effectiveInputModalities(model.providerOverwrite ?: provider).fastForEach { modality ->
             Icon(
                 imageVector = when (modality) {
                     Modality.TEXT -> HugeIcons.Text
                     Modality.IMAGE -> HugeIcons.Image03
+                    Modality.AUDIO -> HugeIcons.MusicNote03
+                    Modality.VIDEO -> HugeIcons.Video01
                 },
                 contentDescription = null,
                 modifier = Modifier
@@ -896,6 +901,8 @@ fun ModelModalityTag(model: Model) {
                 imageVector = when (modality) {
                     Modality.TEXT -> HugeIcons.Text
                     Modality.IMAGE -> HugeIcons.Image03
+                    Modality.AUDIO -> HugeIcons.MusicNote03
+                    Modality.VIDEO -> HugeIcons.Video01
                 },
                 contentDescription = null,
                 modifier = Modifier

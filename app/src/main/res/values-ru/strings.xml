@@ -2053,4 +2053,7 @@
   <string name="workspace_detail_storage_legacy_permission">Требуется доступ к хранилищу</string>
   <string name="workspace_detail_storage_legacy_permission_desc">Нажмите, чтобы разрешить приложению читать и изменять файлы в общем хранилище.</string>
   <string name="workspace_detail_storage_scoped">В Android 10 путь /sdcard ограничен папкой приложения %1$s. При удалении приложения файлы в этой папке также удаляются.</string>
+  <string name="chat_input_record_audio">Запись</string>
+  <string name="chat_input_recording_failed">Не удалось записать звук. Проверьте доступ к микрофону и повторите попытку.</string>
+  <string name="chat_input_media_unsupported">Выберите модель с поддержкой этого медиафайла или подключите локальное рабочее пространство.</string>
 </resources>

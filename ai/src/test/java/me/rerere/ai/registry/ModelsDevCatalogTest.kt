@@ -114,6 +114,29 @@ class ModelsDevCatalogTest {
     private val toolReasoning = setOf(ModelAbility.TOOL, ModelAbility.REASONING)
 
     @Test
+    fun mediaInputsSurviveCacheAndLegacyCatalog() {
+        val fixture = """{"p":{"models":{
+            "custom":{"modalities":{"input":["text","audio","video"]}},
+            "gemini-2.5-flash":{"modalities":{"input":["text","image"]}},
+            "gpt-6.3-astra":{"modalities":{"input":["text","image"]}}
+        }}}"""
+        val out = ByteArrayOutputStream()
+        ModelsDevCatalog.decode(fixture.byteInputStream()).encodeTo(out)
+        try {
+            ModelRegistry.installCatalog(ModelsDevCatalog.decode(out.toByteArray().inputStream()))
+            assertEquals(setOf(Modality.AUDIO, Modality.VIDEO), ModelRegistry.mediaInputs("custom"))
+            assertEquals(Modality.entries, ModelRegistry.MODEL_INPUT_MODALITIES.getData("gemini-2.5-flash"))
+            assertEquals(
+                listOf(Modality.TEXT, Modality.IMAGE, Modality.AUDIO),
+                ModelRegistry.MODEL_INPUT_MODALITIES.getData("gpt-6.3-astra")
+            )
+            assertEquals(setOf(Modality.AUDIO), ModelRegistry.mediaInputs("openai/gpt-audio-mini"))
+        } finally {
+            ModelRegistry.installCatalog(null)
+        }
+    }
+
+    @Test
     fun findByExactIdAndName() {
         val sonnet = catalog.find("claude-sonnet-4-5")!!
         assertEquals(visionInput, sonnet.inputModalities)

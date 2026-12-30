@@ -43,6 +43,26 @@ class GoogleRequestMessageTest {
     }
 
     @Test
+    fun `Gemini endpoints preserve the actual media type and raw payload`() {
+        val input = listOf(UIMessage(
+            role = MessageRole.USER,
+            parts = listOf(
+                UIMessagePart.Audio("data:audio/wav;base64,YQ=="),
+                UIMessagePart.Video("data:video/webm;base64,Yg=="),
+            ),
+        ))
+        val parts = invokeBuildContents(input).single().jsonObject.getValue("parts").jsonArray
+        val content = InteractionsAPI(OkHttpClient()).buildInput(input).single().jsonObject.getValue("content").jsonArray
+        listOf("audio/wav" to "YQ==", "video/webm" to "Yg==").forEachIndexed { index, (mime, data) ->
+            val inline = parts[index].jsonObject.getValue("inlineData").jsonObject
+            assertEquals(mime, inline.getValue("mimeType").jsonPrimitive.content)
+            assertEquals(data, inline.getValue("data").jsonPrimitive.content)
+            assertEquals(mime, content[index].jsonObject.getValue("mime_type").jsonPrimitive.content)
+            assertEquals(data, content[index].jsonObject.getValue("data").jsonPrimitive.content)
+        }
+    }
+
+    @Test
     fun `images are visible as inline data after all function responses without duplicating bytes`() {
         val image = UIMessagePart.Image("data:image/jpeg;base64,YQ==")
         val message = UIMessage(

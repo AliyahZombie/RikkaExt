@@ -50,6 +50,7 @@ import me.rerere.ai.ui.UIMessagePart
 import me.rerere.ai.ui.metadataAs
 import me.rerere.ai.ui.toMetadata
 import me.rerere.ai.util.KeyRoulette
+import me.rerere.ai.util.MediaRequest
 import me.rerere.ai.util.configureReferHeaders
 import me.rerere.ai.util.configureSessionHeaders
 import me.rerere.ai.util.encodeBase64
@@ -65,10 +66,8 @@ import me.rerere.common.http.jsonObjectOrNull
 import me.rerere.common.http.jsonPrimitiveOrNull
 import me.rerere.common.http.sse.newEventSource
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okhttp3.sse.EventSource
 import okhttp3.sse.EventSourceListener
@@ -120,16 +119,17 @@ class ResponseAPI(
         messages: List<UIMessage>,
         params: TextGenerationParams
     ): TextGenerationResult = withContext(Dispatchers.IO) {
+        val media = MediaRequest(messages)
         val requestBody = buildRequestBody(
             capabilities = endpoint.capabilities,
-            messages = messages,
+            messages = media.messages,
             params = params,
             stream = false,
         )
         val request = Request.Builder()
             .url(endpoint.url)
             .apply { endpoint.configureRequest(this) }
-            .post(json.encodeToString(requestBody).toRequestBody("application/json".toMediaType()))
+            .post(media.body(requestBody))
             .addHeader("Content-Type", "application/json")
             .build()
 
@@ -154,16 +154,17 @@ class ResponseAPI(
         messages: List<UIMessage>,
         params: TextGenerationParams
     ): Flow<StreamChunk> = callbackFlow {
+        val media = MediaRequest(messages)
         val requestBody = buildRequestBody(
             capabilities = endpoint.capabilities,
-            messages = messages,
+            messages = media.messages,
             params = params,
             stream = true,
         )
         val request = Request.Builder()
             .url(endpoint.url)
             .apply { endpoint.configureRequest(this) }
-            .post(json.encodeToString(requestBody).toRequestBody("application/json".toMediaType()))
+            .post(media.body(requestBody))
             .build()
 
         logRequestBody(TAG, "streamText") { json.encodeToString(requestBody) }
@@ -527,7 +528,9 @@ class ResponseAPI(
     }
 
     private fun JsonArrayBuilder.addUserItems(message: UIMessage) {
-        val contentParts = message.parts.filter { it is UIMessagePart.Text || it is UIMessagePart.Image }
+        val contentParts = message.parts.filter {
+            it is UIMessagePart.Text || it is UIMessagePart.Image || it is UIMessagePart.Audio || it is UIMessagePart.Video
+        }
         if (contentParts.isNotEmpty()) {
             addContentItem(message.role, contentParts)
         }
@@ -539,7 +542,7 @@ class ResponseAPI(
         add(buildJsonObject {
             put("role", JsonPrimitive(role.name.lowercase()))
 
-            if (parts.isOnlyTextPart()) {
+            if (parts.singleOrNull() is UIMessagePart.Text) {
                 put("content", (parts.first() as UIMessagePart.Text).text)
             } else {
                 putJsonArray("content") {
@@ -551,6 +554,16 @@ class ResponseAPI(
                                     put("text", part.text)
                                 })
                             }
+
+                            is UIMessagePart.Audio -> add(buildJsonObject {
+                                put("type", "input_audio")
+                                put("audio_url", part.url)
+                            })
+
+                            is UIMessagePart.Video -> add(buildJsonObject {
+                                put("type", "input_video")
+                                put("video_url", part.url)
+                            })
 
                             is UIMessagePart.Image -> {
                                 add(buildJsonObject {
@@ -758,12 +771,6 @@ private fun ServerToolStatus.toOpenAIStatus(): String = when (this) {
 
 private fun isModelAllowTemperature(model: Model): Boolean {
     return !ModelRegistry.OPENAI_O_MODELS.match(model.modelId) && !ModelRegistry.GPT_5.match(model.modelId)
-}
-
-private fun List<UIMessagePart>.isOnlyTextPart(): Boolean {
-    val gonnaSend = filter { it is UIMessagePart.Text || it is UIMessagePart.Image }.size
-    val texts = filter { it is UIMessagePart.Text }.size
-    return gonnaSend == texts && texts == 1
 }
 
 internal data class ResponseProviderCapabilities(

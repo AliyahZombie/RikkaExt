@@ -109,6 +109,7 @@ import me.rerere.hugeicons.stroke.Share01
 import me.rerere.hugeicons.stroke.Tick01
 import me.rerere.hugeicons.stroke.Tools
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.data.ai.transformers.effectiveInputModalities
 import me.rerere.rikkahub.data.ai.account.preserveCredential
 import me.rerere.rikkahub.ui.components.ai.ExtensionEmptyState
 import me.rerere.rikkahub.ui.components.ai.ModelAbilityTag
@@ -590,6 +591,7 @@ private fun ModelSettingsForm(
                 modelId = id,
                 displayName = id,
                 inputModalities = inputModality,
+                customInputModalities = false,
                 outputModalities = outputModality,
                 abilities = abilities
             )
@@ -656,9 +658,9 @@ private fun ModelSettingsForm(
 
                         ModelModalitySelector(
                             model = model,
-                            inputModalities = model.inputModalities,
+                            inputModalities = model.effectiveInputModalities(model.providerOverwrite ?: parentProvider),
                             onUpdateInputModalities = {
-                                onModelChange(model.copy(inputModalities = it))
+                                onModelChange(model.copy(inputModalities = it, customInputModalities = true))
                             },
                             outputModalities = model.outputModalities,
                             onUpdateOutputModalities = {
@@ -766,7 +768,7 @@ private fun AddModelButton(
             onRefresh = onRefresh,
             selectedModels = selectedModels,
             onModelSelected = { model ->
-                val inputModalities = ModelRegistry.MODEL_INPUT_MODALITIES.getData(model.modelId)
+                val inputModalities = model.suggestedInputModalities()
                 val outputModalities = ModelRegistry.MODEL_OUTPUT_MODALITIES.getData(model.modelId)
                 val abilities = ModelRegistry.MODEL_ABILITIES.getData(model.modelId)
                 onAddModel(
@@ -787,7 +789,7 @@ private fun AddModelButton(
                             parentProvider.models.none { existing -> existing.modelId == model.modelId }
                         }.map { model ->
                             model.copy(
-                                inputModalities = ModelRegistry.MODEL_INPUT_MODALITIES.getData(model.modelId),
+                                inputModalities = model.suggestedInputModalities(),
                                 outputModalities = ModelRegistry.MODEL_OUTPUT_MODALITIES.getData(model.modelId),
                                 abilities = ModelRegistry.MODEL_ABILITIES.getData(model.modelId)
                             )
@@ -1043,7 +1045,7 @@ private fun ModelPicker(
                                     ) {
                                         val modelMeta = remember(it) {
                                             it.copy(
-                                                inputModalities = ModelRegistry.MODEL_INPUT_MODALITIES.getData(it.modelId),
+                                                inputModalities = it.suggestedInputModalities(),
                                                 outputModalities = ModelRegistry.MODEL_OUTPUT_MODALITIES.getData(it.modelId),
                                                 abilities = ModelRegistry.MODEL_ABILITIES.getData(it.modelId),
                                             )
@@ -1160,6 +1162,8 @@ private fun ModelModalitySelector(
                     when (modality) {
                         Modality.TEXT -> R.string.setting_provider_page_text
                         Modality.IMAGE -> R.string.setting_provider_page_image
+                        Modality.AUDIO -> R.string.audio
+                        Modality.VIDEO -> R.string.video
                     }
                 ),
                 selected = selected,
@@ -1172,7 +1176,7 @@ private fun ModelModalitySelector(
             style = MaterialTheme.typography.titleSmall
         )
         ConnectedMultiChoiceButtons(
-            options = Modality.entries,
+            options = listOf(Modality.TEXT, Modality.IMAGE),
             selected = outputModalities,
             onToggle = { modality, checked ->
                 onUpdateOutputModalities(if (checked) outputModalities + modality else outputModalities - modality)
@@ -1183,6 +1187,8 @@ private fun ModelModalitySelector(
                     when (modality) {
                         Modality.TEXT -> R.string.setting_provider_page_text
                         Modality.IMAGE -> R.string.setting_provider_page_image
+                        Modality.AUDIO -> R.string.audio
+                        Modality.VIDEO -> R.string.video
                     }
                 ),
                 selected = selected,
@@ -1191,6 +1197,9 @@ private fun ModelModalitySelector(
         }
     }
 }
+
+private fun Model.suggestedInputModalities(): List<Modality> =
+    (ModelRegistry.MODEL_INPUT_MODALITIES.getData(modelId) + inputModalities).distinct()
 
 @Composable
 fun ModalAbilitySelector(
@@ -1411,7 +1420,7 @@ private fun ModelCard(
                         }
                     }
                     ModelTypeTag(model = model)
-                    ModelModalityTag(model = model)
+                    ModelModalityTag(model = model, provider = parentProvider)
                     ModelAbilityTag(model = model)
                 }
             }

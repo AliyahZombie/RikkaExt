@@ -2066,4 +2066,7 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="workspace_detail_storage_legacy_permission">需要存储权限</string>
   <string name="workspace_detail_storage_legacy_permission_desc">点击授权，允许应用读写共享存储中的文件。</string>
   <string name="workspace_detail_storage_scoped">受 Android 10 分区存储限制，/sdcard 仅映射到应用目录 %1$s。卸载应用会删除此目录中的文件。</string>
+  <string name="chat_input_record_audio">录音</string>
+  <string name="chat_input_recording_failed">录音失败，请检查麦克风权限后重试。</string>
+  <string name="chat_input_media_unsupported">请选择支持此音视频输入的模型，或绑定本地工作区。</string>
 </resources>

@@ -76,6 +76,23 @@ class ResponseApiRequestMessageTest {
     }
 
     @Test
+    fun `Responses keeps audio-only turns and media mixed with a prompt`() {
+        val audio = UIMessagePart.Audio("data:audio/wav;base64,YQ==")
+        val video = UIMessagePart.Video("data:video/mp4;base64,Yg==")
+        val messages = invokeBuildMessages(listOf(
+            UIMessage(role = MessageRole.USER, parts = listOf(audio)),
+            UIMessage(role = MessageRole.USER, parts = listOf(UIMessagePart.Text("describe"), video)),
+        ))
+        val first = messages[0].jsonObject.getValue("content").jsonArray.single().jsonObject
+        assertEquals("input_audio", first.getValue("type").jsonPrimitive.content)
+        assertEquals(audio.url, first.getValue("audio_url").jsonPrimitive.content)
+        val second = messages[1].jsonObject.getValue("content").jsonArray
+        assertEquals(2, second.size)
+        assertEquals("input_video", second[1].jsonObject.getValue("type").jsonPrimitive.content)
+        assertEquals(video.url, second[1].jsonObject.getValue("video_url").jsonPrimitive.content)
+    }
+
+    @Test
     fun `multi-round tool calls should produce correct function_call and function_call_output pairs`() {
         // Scenario: Multiple tool calls in sequence
         val assistantMessage = UIMessage(

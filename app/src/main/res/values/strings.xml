@@ -2064,4 +2064,7 @@
   <string name="workspace_detail_storage_legacy_permission">Storage permission required</string>
   <string name="workspace_detail_storage_legacy_permission_desc">Tap to allow the app to read and write files in shared storage.</string>
   <string name="workspace_detail_storage_scoped">Android 10 limits /sdcard to the app folder at %1$s. Uninstalling the app deletes files in this folder.</string>
+  <string name="chat_input_record_audio">Record</string>
+  <string name="chat_input_recording_failed">Could not record audio. Check microphone access and try again.</string>
+  <string name="chat_input_media_unsupported">Select a model that accepts this media or bind a local workspace.</string>
 </resources>

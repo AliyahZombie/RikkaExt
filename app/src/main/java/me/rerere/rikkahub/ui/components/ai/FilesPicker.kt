@@ -49,7 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEach
 import me.rerere.ai.provider.Model
-import me.rerere.ai.provider.ProviderSetting
+import me.rerere.ai.provider.Modality
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.ArrowLeft01
 import me.rerere.hugeicons.stroke.ArrowRight01
@@ -59,6 +59,7 @@ import me.rerere.hugeicons.stroke.ComputerTerminal01
 import me.rerere.hugeicons.stroke.Files02
 import me.rerere.hugeicons.stroke.Folder01
 import me.rerere.hugeicons.stroke.Image02
+import me.rerere.hugeicons.stroke.Mic01
 import me.rerere.hugeicons.stroke.MusicNote03
 import me.rerere.hugeicons.stroke.Package
 import me.rerere.hugeicons.stroke.Package01
@@ -69,6 +70,7 @@ import me.rerere.hugeicons.stroke.Voice
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.ai.mcp.McpManager
+import me.rerere.rikkahub.data.ai.transformers.supportsMediaInput
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.findProvider
 import me.rerere.rikkahub.data.db.entity.WorkspaceEntity
@@ -120,6 +122,7 @@ internal fun FilesPicker(
     onPickImage: () -> Unit,
     onPickVideo: () -> Unit,
     onPickAudio: () -> Unit,
+    onRecordAudio: (() -> Unit)?,
     onPickFile: () -> Unit,
     onSketch: () -> Unit,
     onStartVoiceMode: (() -> Unit)? = null,
@@ -134,6 +137,7 @@ internal fun FilesPicker(
         workspaces.find { it.id == assistant.workspaceId?.toString() }
     }
     val showCwd = boundWorkspace != null && boundWorkspace.shellStatus == WorkspaceShellStatus.READY.name
+    val hasUploads = showCwd && !boundWorkspace.isRemote()
     var showCwdSheet by remember { mutableStateOf(false) }
 
     var page by remember { mutableStateOf(FilesPickerPage.MAIN) }
@@ -204,9 +208,14 @@ internal fun FilesPicker(
                         add(AttachmentAction(HugeIcons.Camera01, R.string.take_picture, onTakePic))
                         add(AttachmentAction(HugeIcons.Image02, R.string.photo, onPickImage))
                         add(AttachmentAction(HugeIcons.PaintBoard, R.string.sketch, onSketch))
-                        if (provider != null && provider is ProviderSetting.Google) {
+                        if (hasUploads || chatModel?.supportsMediaInput(provider, Modality.VIDEO) == true) {
                             add(AttachmentAction(HugeIcons.Video01, R.string.video, onPickVideo))
+                        }
+                        if (hasUploads || chatModel?.supportsMediaInput(provider, Modality.AUDIO) == true) {
                             add(AttachmentAction(HugeIcons.MusicNote03, R.string.audio, onPickAudio))
+                            onRecordAudio?.let { record ->
+                                add(AttachmentAction(HugeIcons.Mic01, R.string.chat_input_record_audio, record))
+                            }
                         }
                         add(AttachmentAction(HugeIcons.Files02, R.string.upload_file, onPickFile))
                         onStartVoiceMode?.let { start ->

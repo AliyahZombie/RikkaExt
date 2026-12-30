@@ -87,6 +87,18 @@ object ModelRegistry {
         toolReasoningAbility()
     }
 
+    private val GPT_AUDIO = defineModel {
+        tokens("gpt", "audio")
+        input(Modality.TEXT, Modality.AUDIO)
+        toolAbility()
+    }
+
+    private val GPT_6_3_ASTRA = defineModel {
+        tokens("gpt", "6", "3", "astra")
+        input(Modality.TEXT, Modality.IMAGE, Modality.AUDIO)
+        toolReasoningAbility()
+    }
+
     private val GPT_6 = defineModel {
         tokens("gpt", "6")
         visionInput()
@@ -95,20 +107,20 @@ object ModelRegistry {
 
     private val GEMINI_20_FLASH = defineModel {
         tokens("gemini", "2", "0", "flash")
-        visionInput()
+        mediaInput()
         toolAbility()
     }
 
     val GEMINI_2_5_FLASH = defineModel {
         tokens("gemini", "2", "5", "flash")
         notTokens("image")
-        visionInput()
+        mediaInput()
         toolReasoningAbility()
     }
 
     val GEMINI_2_5_PRO = defineModel {
         tokens("gemini", "2", "5", "pro")
-        visionInput()
+        mediaInput()
         toolReasoningAbility()
     }
 
@@ -132,25 +144,25 @@ object ModelRegistry {
 
     val GEMINI_3_PRO = defineModel {
         tokens("gemini", "3", "pro")
-        visionInput()
+        mediaInput()
         toolReasoningAbility()
     }
 
     val GEMINI_3_FLASH = defineModel {
         tokens("gemini", "3", "flash")
-        visionInput()
+        mediaInput()
         toolReasoningAbility()
     }
 
     val GEMINI_3_1_PRO_PREVIEW = defineModel {
         tokens("gemini", "3", "1", "pro", "preview")
-        visionInput()
+        mediaInput()
         toolReasoningAbility()
     }
 
     val GEMINI_3_1_PRO_PREVIEW_CUSTOMTOOLS = defineModel {
         tokens("gemini", "3", "1", "pro", "preview", "customtools")
-        visionInput()
+        mediaInput()
         toolReasoningAbility()
     }
 
@@ -163,25 +175,25 @@ object ModelRegistry {
 
     val GEMINI_3_5 = defineModel {
         tokens("gemini", "3", "5")
-        visionInput()
+        mediaInput()
         toolReasoningAbility()
     }
 
     val GEMINI_4 = defineModel {
         tokens("gemini", "4")
-        visionInput()
+        mediaInput()
         toolReasoningAbility()
     }
 
     val GEMINI_FLASH_LATEST = defineModel {
         exact("gemini-flash-latest")
-        visionInput()
+        mediaInput()
         toolReasoningAbility()
     }
 
     val GEMINI_PRO_LATEST = defineModel {
         exact("gemini-pro-latest")
-        visionInput()
+        mediaInput()
         toolReasoningAbility()
     }
 
@@ -636,6 +648,8 @@ object ModelRegistry {
         GPT_5_5,
         GPT_5_6,
         GPT_6,
+        GPT_6_3_ASTRA,
+        GPT_AUDIO,
         GEMINI_20_FLASH,
         GEMINI_2_5_FLASH,
         GEMINI_2_5_PRO,
@@ -733,10 +747,23 @@ object ModelRegistry {
 
     val MODEL_INPUT_MODALITIES = ModelData { modelId ->
         val info = catalog?.find(modelId)
-        if (info != null) {
-            sortModalities(info.inputModalities)
-        } else {
+        if (info == null) {
             resolveModalities(modelId) { it.inputModalities }
+        } else {
+            // 旧的内置快照和精简缓存只保留了文本和图片，补回已知的音视频能力。
+            sortModalities(info.inputModalities + mediaInputs(modelId))
+        }
+    }
+
+    fun mediaInputs(modelId: String): Set<Modality> {
+        val declared = catalog?.find(modelId)?.inputModalities.orEmpty()
+        val media = declared.filterTo(mutableSetOf()) { it == Modality.AUDIO || it == Modality.VIDEO }
+        if (media.isNotEmpty()) return media
+        return when {
+            GPT_6_3_ASTRA.match(modelId) || GPT_AUDIO.match(modelId) -> setOf(Modality.AUDIO)
+            GEMINI_SERIES.match(modelId) -> resolveModels(modelId).flatMap { it.inputModalities }
+                .filterTo(mutableSetOf()) { it == Modality.AUDIO || it == Modality.VIDEO }
+            else -> emptySet()
         }
     }
 
@@ -798,8 +825,12 @@ object ModelRegistry {
         return if (modalities.isEmpty()) {
             listOf(Modality.TEXT)
         } else {
-            listOf(Modality.TEXT, Modality.IMAGE).filter { it in modalities }
+            Modality.entries.filter { it in modalities }
         }
+    }
+
+    private fun ModelDefinitionBuilder.mediaInput() {
+        input(Modality.TEXT, Modality.IMAGE, Modality.AUDIO, Modality.VIDEO)
     }
 
     private fun ModelDefinitionBuilder.visionInput() {

@@ -2053,4 +2053,7 @@ mDNS 주소: .local 호스트네임을 사용하며, IP를 몰라도 같은 네�
   <string name="workspace_detail_storage_legacy_permission">저장소 권한 필요</string>
   <string name="workspace_detail_storage_legacy_permission_desc">공유 저장소의 파일을 읽고 쓸 수 있도록 탭하여 앱에 권한을 부여하세요.</string>
   <string name="workspace_detail_storage_scoped">Android 10의 저장소 제한으로 /sdcard는 앱 폴더 %1$s에만 연결됩니다. 앱을 제거하면 이 폴더의 파일도 삭제됩니다.</string>
+  <string name="chat_input_record_audio">녹음</string>
+  <string name="chat_input_recording_failed">녹음할 수 없습니다. 마이크 권한을 확인하고 다시 시도하세요.</string>
+  <string name="chat_input_media_unsupported">이 미디어를 지원하는 모델을 선택하거나 로컬 작업 공간을 연결하세요.</string>
 </resources>

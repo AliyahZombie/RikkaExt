@@ -45,9 +45,11 @@ import me.rerere.ai.ui.UIMessageAnnotation
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.ai.ui.metadataAs
 import me.rerere.ai.ui.toMetadata
+import me.rerere.ai.util.MediaRequest
 import me.rerere.ai.util.configureReferHeaders
 import me.rerere.ai.util.configureSessionHeaders
 import me.rerere.ai.util.encodeBase64
+import me.rerere.ai.util.inlineMedia
 import me.rerere.ai.util.json
 import me.rerere.ai.util.logRequestBody
 import me.rerere.ai.util.logResponseContent
@@ -61,10 +63,8 @@ import me.rerere.common.http.jsonObjectOrNull
 import me.rerere.common.http.jsonPrimitiveOrNull
 import me.rerere.common.http.sse.newEventSource
 import me.rerere.common.http.stringOrNull
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okhttp3.sse.EventSource
 import okhttp3.sse.EventSourceListener
@@ -102,8 +102,9 @@ internal class InteractionsAPI(
         messages: List<UIMessage>,
         params: TextGenerationParams,
     ): TextGenerationResult = withContext(Dispatchers.IO) {
-        val requestBody = buildRequestBody(messages, params, stream = false)
-        val request = buildRequest(providerSetting, params, requestBody)
+        val media = MediaRequest(messages)
+        val requestBody = buildRequestBody(media.messages, params, stream = false)
+        val request = buildRequest(providerSetting, params, requestBody, media)
 
         // await() waits for the response headers; reading the body can still block.
         client.newCall(request).await().use { response ->
@@ -120,8 +121,9 @@ internal class InteractionsAPI(
         messages: List<UIMessage>,
         params: TextGenerationParams,
     ): Flow<StreamChunk> = callbackFlow {
-        val requestBody = buildRequestBody(messages, params, stream = true)
-        val request = buildRequest(providerSetting, params, requestBody)
+        val media = MediaRequest(messages)
+        val requestBody = buildRequestBody(media.messages, params, stream = true)
+        val request = buildRequest(providerSetting, params, requestBody, media)
 
         logRequestBody(TAG, "streamText") { json.encodeToString(requestBody) }
 
@@ -188,13 +190,14 @@ internal class InteractionsAPI(
         providerSetting: ProviderSetting.Google,
         params: TextGenerationParams,
         requestBody: JsonObject,
+        media: MediaRequest,
     ): Request {
         val url = providerSetting.interactionsUrl()
         val request = Request.Builder()
             .url(url)
             .headers(providerSetting.mergeCustomHeaders(params.customHeaders))
             .configureSessionHeaders(url, params.sessionId)
-            .post(json.encodeToString(requestBody).toRequestBody("application/json".toMediaType()))
+            .post(media.body(requestBody))
             .configureReferHeaders(providerSetting.baseUrl)
             .build()
         return authorize(providerSetting, request)
@@ -419,19 +422,11 @@ internal class InteractionsAPI(
             }
         }
 
-        is UIMessagePart.Video -> encodeBase64(false).getOrNull()?.let { base64Data ->
+        is UIMessagePart.Audio, is UIMessagePart.Video -> inlineMedia().let { media ->
             buildJsonObject {
-                put("type", "video")
-                put("mime_type", "video/mp4")
-                put("data", base64Data)
-            }
-        }
-
-        is UIMessagePart.Audio -> encodeBase64(false).getOrNull()?.let { base64Data ->
-            buildJsonObject {
-                put("type", "audio")
-                put("mime_type", "audio/mp3")
-                put("data", base64Data)
+                put("type", media.mimeType.substringBefore('/'))
+                put("mime_type", media.mimeType)
+                put("data", media.data)
             }
         }
 

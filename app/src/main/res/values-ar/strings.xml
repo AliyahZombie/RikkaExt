@@ -2051,4 +2051,7 @@
   <string name="workspace_detail_storage_legacy_permission">يلزم إذن الوصول إلى مساحة التخزين</string>
   <string name="workspace_detail_storage_legacy_permission_desc">انقر للسماح للتطبيق بقراءة الملفات في مساحة التخزين المشتركة وتعديلها.</string>
   <string name="workspace_detail_storage_scoped">يقيّد Android 10 المسار ‎/sdcard بمجلد التطبيق ‎%1$s فقط. تؤدي إزالة التطبيق إلى حذف ملفات هذا المجلد.</string>
+  <string name="chat_input_record_audio">تسجيل</string>
+  <string name="chat_input_recording_failed">تعذّر تسجيل الصوت. تحقّق من إذن الميكروفون وحاول مجددًا.</string>
+  <string name="chat_input_media_unsupported">اختر نموذجًا يدعم هذه الوسائط أو اربط مساحة عمل محلية.</string>
 </resources>

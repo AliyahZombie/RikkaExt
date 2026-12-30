@@ -2053,4 +2053,7 @@
   <string name="workspace_detail_storage_legacy_permission">ต้องมีสิทธิ์เข้าถึงพื้นที่เก็บข้อมูล</string>
   <string name="workspace_detail_storage_legacy_permission_desc">แตะเพื่ออนุญาตให้แอปอ่านและเขียนไฟล์ในพื้นที่เก็บข้อมูลที่ใช้ร่วมกัน</string>
   <string name="workspace_detail_storage_scoped">Android 10 จำกัดให้ /sdcard ใช้ได้เฉพาะโฟลเดอร์ของแอปที่ %1$s เมื่อถอนการติดตั้งแอป ไฟล์ในโฟลเดอร์นี้จะถูกลบด้วย</string>
+  <string name="chat_input_record_audio">บันทึกเสียง</string>
+  <string name="chat_input_recording_failed">บันทึกเสียงไม่สำเร็จ โปรดตรวจสอบสิทธิ์เข้าถึงไมโครโฟนแล้วลองอีกครั้ง</string>
+  <string name="chat_input_media_unsupported">เลือกรุ่นที่รองรับสื่อนี้หรือเชื่อมต่อพื้นที่ทำงานในเครื่อง</string>
 </resources>

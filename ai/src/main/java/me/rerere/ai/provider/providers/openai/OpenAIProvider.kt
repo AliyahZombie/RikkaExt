@@ -19,6 +19,7 @@ import me.rerere.ai.provider.EmbeddingGenerationParams
 import me.rerere.ai.provider.EmbeddingGenerationResult
 import me.rerere.ai.provider.ImageEditParams
 import me.rerere.ai.provider.ImageGenerationParams
+import me.rerere.ai.provider.Modality
 import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.Provider
 import me.rerere.ai.provider.ProviderQuota
@@ -36,6 +37,9 @@ import me.rerere.ai.util.logRequestBody
 import me.rerere.ai.util.mergeCustomBody
 import me.rerere.ai.util.mergeCustomHeaders
 import me.rerere.common.http.await
+import me.rerere.common.http.jsonArrayOrNull
+import me.rerere.common.http.jsonObjectOrNull
+import me.rerere.common.http.jsonPrimitiveOrNull
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
@@ -81,8 +85,14 @@ class OpenAIProvider(
                 val modelObj = modelJson.jsonObject
                 val id = modelObj["id"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
 
+                val inputs = modelObj["input_modalities"]?.jsonArrayOrNull
+                    ?: modelObj["architecture"]?.jsonObjectOrNull?.get("input_modalities")?.jsonArrayOrNull
                 Model(
                     modelId = id,
+                    inputModalities = inputs.orEmpty().mapNotNull { entry ->
+                        val value = entry.jsonPrimitiveOrNull?.contentOrNull
+                        Modality.entries.find { it.name.equals(value, ignoreCase = true) }
+                    }.ifEmpty { listOf(Modality.TEXT) },
                     displayName = id,
                 )
             }

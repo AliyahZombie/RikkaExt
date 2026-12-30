@@ -2051,4 +2051,7 @@
   <string name="workspace_detail_storage_legacy_permission">需要儲存空間權限</string>
   <string name="workspace_detail_storage_legacy_permission_desc">輕觸以允許應用程式讀寫共用儲存空間中的檔案。</string>
   <string name="workspace_detail_storage_scoped">受 Android 10 分區儲存限制，/sdcard 僅對應到應用程式目錄 %1$s。解除安裝應用程式會刪除此目錄中的檔案。</string>
+  <string name="chat_input_record_audio">錄音</string>
+  <string name="chat_input_recording_failed">錄音失敗，請檢查麥克風權限後重試。</string>
+  <string name="chat_input_media_unsupported">請選擇支援此音訊或影片的模型，或綁定本機工作區。</string>
 </resources>

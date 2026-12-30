@@ -2053,4 +2053,7 @@ mDNSアドレス: .localホスト名を使用し、IPを知らなくても同じ
   <string name="workspace_detail_storage_legacy_permission">ストレージへのアクセス権限が必要です</string>
   <string name="workspace_detail_storage_legacy_permission_desc">タップして共有ストレージ内のファイルの読み書きを許可します。</string>
   <string name="workspace_detail_storage_scoped">Android 10 の制限により、/sdcard はアプリ専用フォルダ %1$s のみを参照します。アプリをアンインストールすると、このフォルダ内のファイルも削除されます。</string>
+  <string name="chat_input_record_audio">録音</string>
+  <string name="chat_input_recording_failed">録音できませんでした。マイクの権限を確認して再試行してください。</string>
+  <string name="chat_input_media_unsupported">このメディアに対応したモデルを選択するか、ローカルワークスペースを接続してください。</string>
 </resources>

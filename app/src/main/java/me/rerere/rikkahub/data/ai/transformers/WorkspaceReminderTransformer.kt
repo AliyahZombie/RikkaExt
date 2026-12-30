@@ -9,8 +9,11 @@ import me.rerere.ai.core.MessageRole
 import me.rerere.ai.provider.Modality
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
+import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.ai.tools.BoundWorkspace
 import me.rerere.rikkahub.data.ai.tools.readyWorkspacesOf
+import me.rerere.rikkahub.data.datastore.findProvider
+import me.rerere.rikkahub.data.files.FileFolders
 import me.rerere.rikkahub.data.model.SandboxWorkspaceSettings
 import me.rerere.rikkahub.data.model.usesScopedWorkspaceStorage
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
@@ -40,7 +43,14 @@ class WorkspaceReminderTransformer(
         messages: List<UIMessage>,
     ): List<UIMessage> {
         val workspaces = workspaceRepository.readyWorkspacesOf(ctx.assistant, ctx.workspaceCwd)
-        if (workspaces.isEmpty()) return messages
+        val local = workspaces.any { !it.entity.isRemote() }
+        val inputs = messages.withMediaInputs(
+            model = ctx.model,
+            provider = ctx.model.findProvider(ctx.settings.providers),
+            uploadDir = if (local) ctx.context.filesDir.resolve(FileFolders.UPLOAD) else null,
+            unsupportedMessage = { ctx.context.getString(R.string.chat_input_media_unsupported) },
+        )
+        if (workspaces.isEmpty()) return inputs
         val supportsImages = Modality.IMAGE in ctx.model.inputModalities
         // 远程工作区首次探测要等连接, 并行进行
         val prompts = coroutineScope {
@@ -51,7 +61,7 @@ class WorkspaceReminderTransformer(
             }.awaitAll()
         }
         val overview = if (workspaces.size > 1) listOf(buildOverviewPrompt(workspaces)) else emptyList()
-        return messages.withPrompt((overview + prompts).joinToString("\n\n"))
+        return inputs.withPrompt((overview + prompts).joinToString("\n\n"))
     }
 
     private suspend fun buildPrompt(workspace: BoundWorkspace, name: String, supportsImages: Boolean): String {
@@ -269,7 +279,7 @@ private fun buildWorkspacePrompt(
         "- Built-in skills shipped with the app are mounted at `/builtin_skills/<skill-name>/` with the same layout. Treat `/builtin_skills` as READ-ONLY: you may read files and run scripts there, but never modify, overwrite, or delete anything. A skill in `/skills` with the same name overrides the built-in one."
     )
     appendLine(
-        "- Files the user uploaded are mounted at `/upload`. Treat `/upload` as READ-ONLY: read uploaded files from `/upload/<file-name>`, but never modify, overwrite, or delete anything there. If you need to change an uploaded file, copy it into `/workspace` first and edit the copy."
+        "- Treat `/upload` as read-only. Audio recordings, audio files and videos with an attachment path are available here in their original format. Use the exact path in the message to read the file with code or command-line tools in this local workspace. Never overwrite, modify or delete originals. For edits, copy the file into `/workspace` first. Save derived files in `/workspace`."
     )
     val storageMounts = workspace.entity.storageMountList()
     if (workspace.entity.androidBridge) {
