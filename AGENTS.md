@@ -6,7 +6,8 @@
 built with Jetpack Compose, Kotlin, and Material 3 Expressive (MD3 Expressive).
 
 - **Repository (`origin`)**: `https://github.com/AliyahZombie/RikkaExt`
-- **Upstream (`upstream`)**: `https://github.com/rikkahub/rikkahub` (AGPL-3.0, currently synced through tag `3.5.0`)
+- **Upstream Reference**: `https://github.com/rikkahub/rikkahub` (AGPL-3.0; tracked by release tag in
+  `.agents/skills/upstream-sync/tracker.json`, currently `3.5.0`)
 - **Branding**: User-facing app identity is `RikkaExt` (`app_name`, About page, Web UI, exported filenames/watermarks,
   default User-Agent). `SettingAboutPage` and `README*` preserve upstream `RikkaHub` attribution and links.
 - **Package & Data Compatibility**: **Do NOT change** `namespace` (`me.rerere.rikkahub`) or `applicationId`
@@ -43,15 +44,20 @@ Maintain these fork-specific changes when implementing new features or merging u
 
 ## Upstream Sync Guidelines
 
-- Keep `upstream` pointing to `https://github.com/rikkahub/rikkahub` and `origin` pointing to
-  `https://github.com/AliyahZombie/RikkaExt`.
-- Sync at upstream release tags via `git merge <tag>` (avoid rebasing the whole branch across merge commits and Room
-  migrations).
-- Do not push upstream version tags blindly to `origin` unless intentionally cutting a RikkaExt release.
-- Whenever upstream bumps `AppDatabase` version (currently `37` in RikkaExt with custom `WorkspaceEntity` columns),
-  verify schema JSONs and write/update explicit migrations carefully.
-- Keep customizations idiomatic inside the existing module structure and minimize unnecessary churn in hot upstream
-  files (`ChatVM.kt`, `ChatPage.kt`, `Settings.kt`, `strings.xml`) where practical.
+- Keep only `origin` (`https://github.com/AliyahZombie/RikkaExt`) as the git remote in this working directory. Do
+  **not** keep a default `rikkahub/rikkahub` remote here.
+- Track the latest reviewed upstream release tag in `.agents/skills/upstream-sync/tracker.json`.
+- Whenever upstream publishes a new release tag, execute the `upstream-sync` skill
+  (`.agents/skills/upstream-sync/SKILL.md`):
+  1. **Functional-Based Codebase Check**: Inspect upstream changes from the tracked tag to the latest release tag via
+     GitHub API or an isolated temporary directory; group by `Fix`, `Feat`, and `Chore / Other` (keep `Chore / Other`
+     in the list for user review). Report functional content and recommendations **without showing upstream commit
+     hashes**, and wait for user approval.
+  2. **Reference-Based Implementation**: After user approval, implement approved items natively by referencing upstream
+     code—**do NOT directly `git merge` or `git cherry-pick` upstream history**.
+  3. **Post-Implement**: Update `.agents/skills/upstream-sync/tracker.json` to the latest upstream release tag.
+- Whenever adopting upstream changes that affect `AppDatabase` (currently v37 in RikkaExt with custom
+  `WorkspaceEntity` columns), verify schema JSONs and write explicit migrations carefully.
 
 ## Design Language
 
